@@ -760,7 +760,7 @@ impl Editor {
 
         #[cfg(any(target_os = "ios", target_os = "android"))]
         {
-            section_heading(ui, "Cloud MCP relay");
+            ui.label(crate::icons::action_label("cloud", "Cloud MCP relay", 14.5));
             let id = ui.id().with("relay_origin");
             let mut draft = ui.ctx().data(|d| d.get_temp::<String>(id))
                 .unwrap_or_else(|| self.mcp.settings.relay_origin.clone());
@@ -774,12 +774,13 @@ impl Editor {
             ui.label("Changing servers rotates the token and URL, and turns MCP off until you enable it.");
             let mut apply = false;
             ui.horizontal_wrapped(|ui| {
-                apply = ui.add_enabled(parsed.is_some(), egui::Button::new("Apply")).clicked();
-                if ui.button("Use default").clicked() {
+                apply = ui.add_enabled(parsed.is_some(), egui::Button::new(crate::icons::action_label("check", "Apply", 12.0))).clicked();
+                if ui.button(crate::icons::action_label("restore", "Use default", 12.0)).clicked() {
                     draft.clear();
                     apply = true;
                 }
-                ui.hyperlink_to("Cloudflare setup", "https://github.com/imnotnathan99-dev/IMO-Studio/tree/imo-mobile/tools/mcp-worker");
+                ui.hyperlink_to(crate::icons::action_label("external-link", "Cloudflare setup", 12.0),
+                    "https://github.com/imnotnathan99-dev/IMO-Studio/tree/main/tools/mcp-worker");
             });
             if apply {
                 if let Some(origin) = super::settings::relay_origin(&draft) {
@@ -1483,10 +1484,27 @@ fn primary_btn(ui: &mut egui::Ui, label: &str, min_w: f32, touch_sized: bool) ->
     )
 }
 
+fn action_caption(label: &str, size: f32) -> egui::WidgetText {
+    let icon = match label {
+        "Copy" | "Copy Token" | "Copy URL" | "Copy JSON" => "copy",
+        "Copied!" => "check",
+        "New URL" => "link",
+        "Retry" | "Rotate Token" => "refresh",
+        "Show" => "eye",
+        "Hide" => "eye-off",
+        "Default" => "restore",
+        "Revoke" | "Revoke All" => "ban",
+        "Ask Again" => "question-mark",
+        "Clear History" => "trash",
+        _ => return RichText::new(label).size(size).color(theme::text()).into(),
+    };
+    crate::icons::action_label(icon, label, size).into()
+}
+
 fn secondary_btn(ui: &mut egui::Ui, label: &str, min_w: f32, touch_sized: bool) -> egui::Response {
     let min_h = if touch_sized { 36.0 } else { 30.0 };
     ui.add(
-        egui::Button::new(RichText::new(label).size(13.0).color(theme::text()))
+        egui::Button::new(action_caption(label, 13.0))
             .fill(theme::panel_alt())
             .stroke(Stroke::new(1.0, theme::divider()))
             .corner_radius(CornerRadius::same(4))
@@ -1497,7 +1515,7 @@ fn secondary_btn(ui: &mut egui::Ui, label: &str, min_w: f32, touch_sized: bool) 
 fn secondary_small_btn(ui: &mut egui::Ui, label: &str, touch_sized: bool) -> egui::Response {
     let min_h = if touch_sized { 36.0 } else { 24.0 };
     ui.add(
-        egui::Button::new(RichText::new(label).size(12.0).color(theme::text()))
+        egui::Button::new(action_caption(label, 12.0))
             .fill(theme::panel_alt())
             .stroke(Stroke::new(1.0, theme::divider()))
             .corner_radius(CornerRadius::same(4))

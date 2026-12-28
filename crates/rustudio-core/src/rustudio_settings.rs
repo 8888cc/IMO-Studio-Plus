@@ -98,8 +98,9 @@ pub const DEFAULT_UI_THEME: &str = "rustudio.studio-dark";
 pub const DEFAULT_SCRIPT_THEME: &str = "studio-settings";
 /// Default icon pack id (`default` = bundled Tabler icons).
 pub const DEFAULT_ICON_PACK: &str = "default";
-/// Default font pack id (`default` = Builder Sans / Mono).
-pub const DEFAULT_FONT_PACK: &str = "default";
+/// Minecraft UI with the regular monospace editor on all platforms.
+pub const DEFAULT_FONT_PACK: &str = "imo.minecraft";
+pub const BUILDER_FONT_PACK: &str = "default";
 /// Default keymap preset id (`default` = RusTudio built-in shortcuts).
 pub const DEFAULT_KEYMAP: &str = "default";
 
@@ -651,7 +652,7 @@ pub const OPTS: &[Opt] = &[
         key: "addon_font_pack",
         cat: "Addons",
         label: "Font pack",
-        desc: "Optional addon font pack overriding UI and Script Editor fonts (falls back to Builder Sans / Mono). Applies immediately.",
+        desc: "Minecraft is the default interface font. Choose Builder Sans or an installed font pack to switch immediately.",
         env: "RUSTUDIO_FONT_PACK",
         kind: OptKind::FontPack,
     },
@@ -1991,7 +1992,7 @@ pub fn set_addon_icon_pack(id: &str) {
     );
 }
 
-/// Active font pack id (`RUSTUDIO_FONT_PACK` > saved `addon_font_pack` > `"default"`).
+/// Active font pack id (`RUSTUDIO_FONT_PACK` > saved `addon_font_pack` > Minecraft).
 pub fn addon_font_pack() -> String {
     resolve_addon_choice(
         env("RUSTUDIO_FONT_PACK").as_deref(),
@@ -2000,7 +2001,7 @@ pub fn addon_font_pack() -> String {
     )
 }
 
-/// Persists the chosen font pack id (removing the key when reset to `"default"`).
+/// Persists the chosen font pack id (removing the key when reset to Minecraft).
 pub fn set_addon_font_pack(id: &str) {
     let t = id.trim();
     set(
@@ -2796,6 +2797,9 @@ mod tests {
         set_addon_icon_pack(DEFAULT_ICON_PACK);
         assert_eq!(saved("addon_icon_pack"), None);
 
+        assert_eq!(resolve_addon_choice(None, None, DEFAULT_FONT_PACK), "imo.minecraft");
+        set_addon_font_pack(BUILDER_FONT_PACK);
+        assert_eq!(addon_font_pack(), BUILDER_FONT_PACK);
         set_addon_font_pack("acme.fonts");
         assert_eq!(addon_font_pack(), "acme.fonts");
         set_addon_font_pack(DEFAULT_FONT_PACK);

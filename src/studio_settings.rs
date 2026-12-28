@@ -1787,7 +1787,13 @@ impl Dialog {
                         Pos2::new(top.max.x - 20.0, top.min.y + 1.0),
                         Pos2::new(top.max.x - 2.0, top.max.y - 2.0),
                     );
-                    let text_rect = Rect::from_min_max(Pos2::new(vx + 3.0, top.min.y), Pos2::new(arrow.min.x - 2.0, top.max.y));
+                    let mut text_rect = Rect::from_min_max(Pos2::new(vx + 3.0, top.min.y), Pos2::new(arrow.min.x - 2.0, top.max.y));
+                    if matches!(o.kind, OptKind::FontPack) && text_rect.width() >= 48.0 {
+                        let icon = Rect::from_center_size(
+                            Pos2::new(text_rect.left() + 8.0, text_rect.center().y), egui::Vec2::splat(15.0));
+                        rustudio_engine::ti::paint(&p, icon, "typography", tc);
+                        text_rect.min.x += 20.0;
+                    }
                     if paint_elided_text(ui, &p, text_rect, &label, &font, tc) {
                         vresp.clone().on_hover_text(&label);
                     }

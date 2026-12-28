@@ -601,12 +601,13 @@ impl Editor {
             ui.horizontal_wrapped(|ui| {
                 ui.spacing_mut().item_spacing = egui::vec2(4.0, 4.0);
                 ui.spacing_mut().interact_size.y = 36.0;
-                for (label, action, enabled) in [
-                    ("Paste", "paste", paste),
-                    ("Copy", "copy", selected),
-                    ("Cut", "cut", selected),
+                for (label, action, icon, enabled) in [
+                    ("Paste", "paste", "clipboard", paste),
+                    ("Copy", "copy", "copy", selected),
+                    ("Cut", "cut", "scissors", selected),
                 ] {
-                    if ui.add_enabled(enabled, egui::Button::new(label)).clicked() {
+                    let caption = crate::icons::action_label(icon, label, 12.0);
+                    if ui.add_enabled(enabled, egui::Button::new(caption)).clicked() {
                         // Explorer buttons always target instances, even while a
                         // terrain or animation tool owns the keyboard shortcuts.
                         match action {
@@ -616,7 +617,8 @@ impl Editor {
                         }
                     }
                 }
-                ui.toggle_value(&mut self.explorer.multi_select, "Multi Select");
+                let multi = crate::icons::action_label("list-check", "Multi Select", 12.0);
+                ui.toggle_value(&mut self.explorer.multi_select, multi);
             });
         }
         if mobile && self.explorer.renaming.is_some() {
@@ -1732,7 +1734,17 @@ impl Editor {
             if !selected {
                 actions.push(RowAction::Click(r, false, false));
             }
-            let item = |ui: &mut egui::Ui, label: &str, enabled: bool| ui.add_enabled(enabled, egui::Button::new(label)).clicked();
+            let item = |ui: &mut egui::Ui, label: &str, enabled: bool| {
+                let icon = match label {
+                    "Cut" => "scissors",
+                    "Copy" => "copy",
+                    "Paste Into" => "clipboard-plus",
+                    "Duplicate" => "copy-plus",
+                    "Delete" => "trash",
+                    _ => return ui.add_enabled(enabled, egui::Button::new(label)).clicked(),
+                };
+                ui.add_enabled(enabled, egui::Button::new(crate::icons::action_label(icon, label, 12.0))).clicked()
+            };
             if item(ui, "Cut", true) {
                 actions.push(RowAction::Action("cut"));
                 ui.close();

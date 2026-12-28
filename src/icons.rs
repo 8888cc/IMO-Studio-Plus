@@ -2,6 +2,19 @@
 
 use egui::{Painter, Rect, Sense, Vec2};
 
+/// Keep the symbol in the icon font even when the UI font changes.
+pub(crate) fn action_label(icon: &str, label: &str, size: f32) -> egui::text::LayoutJob {
+    let mut job = egui::text::LayoutJob::default();
+    let color = egui::Color32::PLACEHOLDER;
+    if let Some((glyph, family)) = rustudio_engine::ti::glyph(icon) {
+        job.append(&glyph.to_string(), 0.0,
+            egui::TextFormat::simple(egui::FontId::new(size + 3.0, family), color));
+    }
+    let gap = if job.text.is_empty() { 0.0 } else { 4.0 };
+    job.append(label, gap, egui::TextFormat::simple(egui::FontId::proportional(size), color));
+    job
+}
+
 /// The same embedded artwork is used in the chrome and native window icon.
 const LOGO_PNG: &[u8] = include_bytes!("../assets/icons/rustudio-256.png");
 /// Compact 64x64 December logo variant (~8 KB) used for the corner logo and window icon.

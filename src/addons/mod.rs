@@ -348,30 +348,34 @@ fn sync_active_state(s: &mut AddonsState, bump_theme_always: bool) {
 
     // 4. Font Pack
     let prev_font_id = s.active_font_pack.as_ref().map(|p| p.id.clone());
-    if s.active_font_pack_id == "imo.minecraft" {
-        let regular = include_bytes!("../../assets/imo/Minecraft-Regular.ttf");
-        s.active_font_pack = Some(FontPack {
-            id: s.active_font_pack_id.clone(),
-            name: "Minecraft".into(),
-            ui_regular: Some(regular.to_vec()),
-            ui_medium: Some(regular.to_vec()),
-            ui_bold: Some(include_bytes!("../../assets/imo/Minecraft-Bold.ttf").to_vec()),
-            code_regular: None,
-            code_bold: None,
-            ui_scale: None,
-            code_line_height: None,
-        });
-    } else if s.active_font_pack_id == rs::DEFAULT_FONT_PACK {
+    if s.active_font_pack_id == rs::BUILDER_FONT_PACK {
         s.active_font_pack = None;
-    } else if let Some(entry) = s
-        .registry
-        .find_font_pack(&s.active_font_pack_id)
-        .filter(|e| is_enabled_in(&s.enabled, &e.addon_id))
-    {
-        s.active_font_pack = Some(entry.pack.clone());
     } else {
-        s.active_font_pack_id = rs::DEFAULT_FONT_PACK.to_string();
-        s.active_font_pack = None;
+        let custom = (s.active_font_pack_id != rs::DEFAULT_FONT_PACK)
+            .then(|| s.registry.find_font_pack(&s.active_font_pack_id))
+            .flatten()
+            .filter(|e| is_enabled_in(&s.enabled, &e.addon_id))
+            .map(|e| e.pack.clone());
+        if let Some(pack) = custom {
+            s.active_font_pack = Some(pack);
+        } else {
+            // A missing or disabled addon should also reset to Minecraft.
+            s.active_font_pack_id = rs::DEFAULT_FONT_PACK.to_string();
+            if prev_font_id.as_deref() != Some(rs::DEFAULT_FONT_PACK) {
+                let regular = include_bytes!("../../assets/imo/Minecraft-Regular.ttf");
+                s.active_font_pack = Some(FontPack {
+                    id: s.active_font_pack_id.clone(),
+                    name: "Minecraft".into(),
+                    ui_regular: Some(regular.to_vec()),
+                    ui_medium: Some(regular.to_vec()),
+                    ui_bold: Some(include_bytes!("../../assets/imo/Minecraft-Bold.ttf").to_vec()),
+                    code_regular: None,
+                    code_bold: None,
+                    ui_scale: None,
+                    code_line_height: None,
+                });
+            }
+        }
     }
     let next_font_id = s.active_font_pack.as_ref().map(|p| p.id.clone());
     if prev_font_id != next_font_id || icon_font_changed {
@@ -648,7 +652,7 @@ pub fn select_icon_pack(id: &str) -> bool {
 /// Switches the active Font Pack live and persists `addon_font_pack`.
 pub fn select_font_pack(id: &str) -> bool {
     let mut s = state().write().unwrap();
-    if id == rs::DEFAULT_FONT_PACK || id == "imo.minecraft" {
+    if id == rs::DEFAULT_FONT_PACK || id == rs::BUILDER_FONT_PACK {
         s.active_font_pack_id = id.to_string();
         sync_active_state(&mut s, false);
         drop(s);
@@ -1256,9 +1260,9 @@ pub fn font_pack_choices() -> Vec<(String, String)> {
     let s = state().read().unwrap();
     let mut out = vec![(
         rs::DEFAULT_FONT_PACK.to_string(),
-        "Default (Builder Sans / Mono)".to_string(),
+        "Minecraft (Default)".to_string(),
     )];
-    out.push(("imo.minecraft".into(), "Minecraft".into()));
+    out.push((rs::BUILDER_FONT_PACK.into(), "Builder Sans / Mono".into()));
     for p in s.registry.font_packs() {
         if is_enabled_in(&s.enabled, &p.addon_id) {
             out.push((p.pack.id.clone(), p.pack.name.clone()));

@@ -3405,13 +3405,13 @@ impl Editor {
             ui.horizontal_wrapped(|ui| {
                 ui.spacing_mut().item_spacing = egui::vec2(4.0, 3.0);
                 ui.spacing_mut().interact_size.y = if touch_editor { 36.0 } else { 24.0 };
-                for (label, action) in [
-                    ("Copy All", ScriptToolbarAction::CopyAll),
-                    ("Cut All", ScriptToolbarAction::CutAll),
-                    ("Paste", ScriptToolbarAction::Paste),
-                    ("Undo", ScriptToolbarAction::Undo),
+                for (label, icon, action) in [
+                    ("Copy All", "copy", ScriptToolbarAction::CopyAll),
+                    ("Cut All", "scissors", ScriptToolbarAction::CutAll),
+                    ("Paste", "clipboard", ScriptToolbarAction::Paste),
+                    ("Undo", "arrow-back-up", ScriptToolbarAction::Undo),
                 ] {
-                    if ui.button(label).clicked() {
+                    if ui.button(crate::icons::action_label(icon, label, 12.0)).clicked() {
                         pending_toolbar_action = Some(action);
                     }
                 }
@@ -4114,34 +4114,34 @@ impl Editor {
                         resp.context_menu(|ui| {
                             ui.set_min_width(150.0);
                             let can_paste = can_paste_text_clipboard();
-                            if ui.add_enabled(has_selection, egui::Button::new("Cut")).clicked() {
+                            if ui.add_enabled(has_selection, egui::Button::new(crate::icons::action_label("scissors", "Cut", 12.0))).clicked() {
                                 pending_toolbar_action = Some(ScriptToolbarAction::Cut);
                                 ui.close();
                             }
-                            if ui.add_enabled(has_selection, egui::Button::new("Copy")).clicked() {
+                            if ui.add_enabled(has_selection, egui::Button::new(crate::icons::action_label("copy", "Copy", 12.0))).clicked() {
                                 pending_toolbar_action = Some(ScriptToolbarAction::Copy);
                                 ui.close();
                             }
-                            if ui.add_enabled(can_paste, egui::Button::new("Paste")).clicked() {
+                            if ui.add_enabled(can_paste, egui::Button::new(crate::icons::action_label("clipboard", "Paste", 12.0))).clicked() {
                                 pending_toolbar_action = Some(ScriptToolbarAction::Paste);
                                 ui.close();
                             }
                             ui.separator();
-                            if ui.button("Select All").clicked() {
+                            if ui.button(crate::icons::action_label("select-all", "Select All", 12.0)).clicked() {
                                 pending_toolbar_action = Some(ScriptToolbarAction::SelectAll);
                                 ui.close();
                             }
                             ui.separator();
-                            if ui.add_enabled(local_can_undo, egui::Button::new("Undo")).clicked() {
+                            if ui.add_enabled(local_can_undo, egui::Button::new(crate::icons::action_label("arrow-back-up", "Undo", 12.0))).clicked() {
                                 pending_toolbar_action = Some(ScriptToolbarAction::Undo);
                                 ui.close();
                             }
-                            if ui.add_enabled(local_can_redo, egui::Button::new("Redo")).clicked() {
+                            if ui.add_enabled(local_can_redo, egui::Button::new(crate::icons::action_label("arrow-forward-up", "Redo", 12.0))).clicked() {
                                 pending_toolbar_action = Some(ScriptToolbarAction::Redo);
                                 ui.close();
                             }
                             ui.separator();
-                            if ui.button("Format Document").clicked() {
+                            if ui.button(crate::icons::action_label("code", "Format Document", 12.0)).clicked() {
                                 pending_toolbar_action = Some(ScriptToolbarAction::FormatDocument);
                                 ui.close();
                             }
@@ -4703,7 +4703,10 @@ impl Editor {
             let safe_top = screen.min.y + insets[1].max(6.0);
             let usable_bottom = (screen.max.y - ime_h.max(insets[3].max(8.0)) - 8.0)
                 .max(safe_top + 44.0);
-            let half_bar_w = 104.0_f32.min((safe_right - safe_left) * 0.5);
+            // Budget for five icon + text buttons, with compact symbols on small screens.
+            let compact_actions = safe_right - safe_left < 360.0;
+            let half_bar_w = (if compact_actions { 110.0_f32 } else { 180.0_f32 })
+                .min((safe_right - safe_left) * 0.5);
             let min_cx = (code_rect.min.x.max(safe_left) + half_bar_w).min(safe_right - half_bar_w);
             let max_cx = (code_rect.max.x.min(safe_right) - half_bar_w).max(min_cx);
             let (bar_pos, bar_pivot) = if let Some(sb) = sel_bounds {
@@ -4754,19 +4757,23 @@ impl Editor {
                         .show(ui, |ui| {
                             ui.horizontal(|ui| {
                                 ui.spacing_mut().item_spacing.x = 4.0;
-                                let mut pill_btn = |ui: &mut egui::Ui, label: &str, primary: bool| -> bool {
+                                let mut pill_btn = |ui: &mut egui::Ui, icon: &str, label: &str, primary: bool| -> bool {
                                     let fill = if primary {
                                         theme::accent()
                                     } else {
                                         Color32::from_rgba_unmultiplied(255, 255, 255, 18)
                                     };
                                     let fg = if primary { Color32::WHITE } else { theme::text() };
+                                    let mut caption = crate::icons::action_label(icon, if compact_actions { "" } else { label }, 12.0);
+                                    for section in &mut caption.sections {
+                                        section.format.color = fg;
+                                    }
                                     let resp = ui.add(
-                                        egui::Button::new(RichText::new(label).size(12.0).color(fg).strong())
+                                        egui::Button::new(caption)
                                             .fill(fill)
                                             .corner_radius(5.0)
-                                            .min_size(egui::vec2(0.0, 24.0)),
-                                    );
+                                            .min_size(egui::vec2(36.0, 26.0)),
+                                    ).on_hover_text(label);
                                     if resp.is_pointer_button_down_on() || resp.clicked() {
                                         ui.ctx().memory_mut(|m| m.request_focus(editor_id));
                                         script_had_focus = true;
@@ -4774,21 +4781,21 @@ impl Editor {
                                     resp.clicked()
                                 };
                                 if has_selection {
-                                    if pill_btn(ui, "Copy", true) {
+                                    if pill_btn(ui, "copy", "Copy", true) {
                                         pending_toolbar_action = Some(ScriptToolbarAction::Copy);
                                     }
-                                    if pill_btn(ui, "Cut", false) {
+                                    if pill_btn(ui, "scissors", "Cut", false) {
                                         pending_toolbar_action = Some(ScriptToolbarAction::Cut);
                                     }
                                 }
-                                if pill_btn(ui, "Paste", false) {
+                                if pill_btn(ui, "clipboard", "Paste", false) {
                                     pending_toolbar_action = Some(ScriptToolbarAction::Paste);
                                 }
-                                if pill_btn(ui, "All", false) {
+                                if pill_btn(ui, "select-all", "All", false) {
                                     pending_toolbar_action = Some(ScriptToolbarAction::SelectAll);
                                 }
                                 if self.mobile_ui.script_touch_select {
-                                    if pill_btn(ui, "Done", false) {
+                                    if pill_btn(ui, "check", "Done", false) {
                                         crate::android_bridge::haptic(crate::android_bridge::HapticKind::Tick);
                                         self.mobile_ui.script_touch_select = false;
                                         if !crate::android_bridge::is_ime_visible() {

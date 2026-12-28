@@ -1097,7 +1097,7 @@ impl ManageAddonsDialog {
                             .unwrap_or_else(|| snap.active_font_pack_id.clone());
                         egui::ComboBox::from_id_salt("appearance_font_pack_combo")
                             .width(combo_w)
-                            .selected_text(cur_label)
+                            .selected_text(crate::icons::action_label("typography", &cur_label, 12.0))
                             .show_ui(ui, |ui| {
                                 for (id, label) in &choices {
                                     let sel = *id == snap.active_font_pack_id;
