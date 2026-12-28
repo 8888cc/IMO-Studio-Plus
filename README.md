@@ -21,6 +21,15 @@ Modified in December 2026:
 - Signing in with your Roblox account can put that account at risk. Never share your password or cookie with anyone.
 - Back up your places before you open or edit them.
 
+## Mobile update preview
+
+The Actions workflow builds Windows x64, Linux x86-64, Android ARM64, ARMv7 (32-bit ARM) and x86-64. Android requires Android 9 or newer and compatible graphics. Choose a package for your OS architecture. Test signatures may differ from your installed app. Keep your projects backed up. The older Build 23 downloads below do not include this preview.
+
+- In Settings, choose Font Pack to switch between Builder Sans and Minecraft.
+- Copy All and Cut All act on the whole script. Paste uses the caret or selection. Undo restores edits.
+- In touch Explorer, turn on Multi Select to toggle objects, then copy or cut. Turn it off and select a destination before pasting into it.
+- For a personal mobile MCP server, follow the [Cloudflare setup](tools/mcp-worker/README.md).
+
 ## Download Build 23
 
 [Open all downloads on GitHub Releases](https://github.com/imnotnathan99-dev/IMO-Studio/releases/tag/build-23)

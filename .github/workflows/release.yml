@@ -9,6 +9,7 @@ on:
       - 'tools/windows/**'
       - 'tools/linux/**'
       - 'tools/android/**'
+      - 'tools/mcp-worker/**'
       - 'assets/**'
       - '.github/workflows/release.yml'
   workflow_dispatch:
@@ -19,6 +20,8 @@ env:
   CARGO_PROFILE_RELEASE_CODEGEN_UNITS: '32'
   CARGO_PROFILE_RELEASE_OPT_LEVEL: '2'
   CARGO_BUILD_JOBS: '3'
+  CARGO_PROFILE_RELEASE_ANDROID_LTO: 'false'
+  CARGO_PROFILE_RELEASE_ANDROID_CODEGEN_UNITS: '32'
 jobs:
   desktop:
     strategy:
@@ -55,6 +58,13 @@ jobs:
             dist/*.tar.gz
             dist/*.zip
           if-no-files-found: error
+  relay:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: node --test tools/mcp-worker/test.mjs
   android:
     runs-on: ubuntu-24.04
     strategy:
@@ -88,7 +98,7 @@ jobs:
             echo "::warning::Test signature only. This build cannot upgrade a differently signed install."
           fi
           unset KEYSTORE_B64
-          export ANDROID_VERSION_CODE=$((20000000 + GITHUB_RUN_NUMBER))
+          export ANDROID_VERSION_CODE=$((1104024 + GITHUB_RUN_NUMBER))
           bash tools/android/build-apk.sh "--$FLAG"
           mkdir -p dist
           apk="dist/IMO-Studio-$ABI.apk"
@@ -99,3 +109,24 @@ jobs:
           name: android-${{ matrix.abi }}
           path: dist/*.apk
           if-no-files-found: error
+  release:
+    if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch'
+    needs: [desktop, android, relay]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          merge-multiple: true
+          path: dist
+      - name: Create draft for review
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          SIGNED: ${{ secrets.KEYSTORE_B64 != '' }}
+        run: |
+          test "$SIGNED" = true || { echo "Configure KEYSTORE_B64 before making a release draft"; exit 1; }
+          cd dist
+          sha256sum *.apk *.zip *.tar.gz > SHA256SUMS.txt
+          gh release create "studio-$GITHUB_RUN_NUMBER" ./* --draft --target "$GITHUB_SHA" --title "IMO Studio build $GITHUB_RUN_NUMBER"

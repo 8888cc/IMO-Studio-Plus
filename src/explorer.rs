@@ -602,12 +602,18 @@ impl Editor {
                 ui.spacing_mut().item_spacing = egui::vec2(4.0, 4.0);
                 ui.spacing_mut().interact_size.y = 36.0;
                 for (label, action, enabled) in [
-                    ("Paste", if selected { "paste_into" } else { "paste" }, paste),
+                    ("Paste", "paste", paste),
                     ("Copy", "copy", selected),
                     ("Cut", "cut", selected),
                 ] {
                     if ui.add_enabled(enabled, egui::Button::new(label)).clicked() {
-                        self.run_action(action);
+                        // Explorer buttons always target instances, even while a
+                        // terrain or animation tool owns the keyboard shortcuts.
+                        match action {
+                            "copy" => { self.copy(); }
+                            "cut" => self.cut(),
+                            _ => self.paste(selected),
+                        }
                     }
                 }
                 ui.toggle_value(&mut self.explorer.multi_select, "Multi Select");

@@ -1843,13 +1843,11 @@ fn vim_clipboard_text(explicit: bool) -> Option<String> {
     }
 }
 
-/// Reads plain-text clipboard contents across Wayland, Android, iOS, Web, and
-/// in-app clipboard fallbacks.
+/// Explicit paste uses the system clipboard, including Windows and X11.
 pub(crate) fn read_text_clipboard() -> Option<String> {
     #[cfg(not(any(target_arch = "wasm32", target_os = "android", target_os = "ios")))]
     {
-        crate::wayland_dnd::read_selection_text()
-            .or_else(|| arboard::Clipboard::new().ok()?.get_text().ok())
+        vim_clipboard_text(true)
     }
     #[cfg(any(target_arch = "wasm32", target_os = "android", target_os = "ios"))]
     crate::android_bridge::clipboard_get()
