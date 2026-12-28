@@ -1,0 +1,57 @@
+name: Publish IMO Studio Build 24 preview
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/publish-build-24.yml']
+permissions:
+  actions: read
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_REPO: ${{ github.repository }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Verify the five archives from the merged main build
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(gh api "repos/$GH_REPO/actions/runs/52204544819" --jq '.head_sha')" = a966d73332dfb2c97c3bd0e206490ce957751eda
+          mkdir dist
+          fetch_asset() {
+            gh api "repos/$GH_REPO/actions/artifacts/$1/zip" > "$1.zip"
+            echo "$2  $1.zip" | sha256sum -c -
+            unzip -p "$1.zip" "$3" > "dist/$3"
+            test -s "dist/$3"
+          }
+          fetch_asset 18015265185 b3438b31d19b392380a0db7b9fca0a109ca0538e6e48bdc74550d766253513a7 IMO-Studio-Linux-x86_64.tar.gz
+          fetch_asset 18015156435 5b4ae9cb1010e58019d2c1c112045f2447ab78f429051f15d033a1bcc4647078 IMO-Studio-Windows-x64.zip
+          fetch_asset 18014392286 c549326a39508a9945905113fdbbc229375332e4c474063c713c82614088271a IMO-Studio-arm64-v8a.apk
+          fetch_asset 18013828742 ddb7bb69497723f7ece1dddb4ddb97957d8c6cea79d1f09d4d76c7e2d6da5772 IMO-Studio-armeabi-v7a.apk
+          fetch_asset 18013263328 0db8a19cc9b5ee3f3364ff422c10b5c1419fd2276628e42d801a4519da658bbd IMO-Studio-x86_64.apk
+          cd dist
+          sha256sum -c <<'HASHES'
+          ae2e15ec856cfc6d4c58684f60093c24dc3a73192f0522c35d1d9078d85f5a6f  IMO-Studio-arm64-v8a.apk
+          162a15281e8e296cac384bbd99c870c8f19b95af011cf5d8fa6ce4a459902064  IMO-Studio-armeabi-v7a.apk
+          0e0eee02fa294155e2b8a1b0172a6f18740542016d306eb9e1d52d80e5a477a1  IMO-Studio-x86_64.apk
+          HASHES
+          sha256sum *.apk *.zip *.tar.gz > SHA256SUMS.txt
+      - name: Publish complete preview with direct APK downloads
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat > notes.md <<'NOTES'
+          Choose one Android APK below. Most current phones use **arm64-v8a**. For 32-bit ARM Android use **armeabi-v7a**. The **x86_64** APK is for Intel/AMD Android devices and emulators. Android 9 or later is required.
+
+          **Back up your projects first.** These are test builds with separate debug signing keys. Android may reject an update over a previous installation. Uninstalling can erase local data. Keep Build 23 installed until your work is safely backed up.
+
+          Windows x64 and Linux x86-64 packages are included. The source code archives are for developers.
+
+          Changes include script and Explorer touch controls, optional Minecraft font, the new app icon, startup and file-import improvements, and a [personal Cloudflare MCP relay](https://github.com/imnotnathan99-dev/IMO-Studio/tree/build-24/tools/mcp-worker). Device testing is still needed.
+          NOTES
+          gh release create build-24 dist/* --target a966d73332dfb2c97c3bd0e206490ce957751eda --title "IMO Studio Build 24 · Mobile preview" --notes-file notes.md --prerelease --draft
+          test "$(gh release view build-24 --json assets --jq '.assets | length')" = 6
+          gh release edit build-24 --draft=false --prerelease
+          gh release view build-24 --json url,isDraft,assets --jq '{url,isDraft,files:[.assets[].name]}'
