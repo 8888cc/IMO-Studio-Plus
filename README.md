@@ -1,73 +1,78 @@
 <p align="center">
-  <img src="assets/imo/mobile.webp" width="42%" alt="IMO Studio mobile logo with the creator holding a phone">
-  <img src="assets/imo/repository.webp" width="42%" alt="Crowned creator with a blue flame">
+  <img src="assets/icons/rustudio-128.png" width="88" height="88" alt="">
+</p>
+<h1 align="center">IMO Studio</h1>
+<p align="center">Edit Roblox places and Luau scripts on Android, Windows, and Linux.</p>
+<p align="center">
+  <a href="#downloads"><strong>Download Build 24</strong></a> ·
+  <a href="#getting-started">Getting started</a> ·
+  <a href="#mcp-setup">MCP setup</a> ·
+  <a href="#build-from-source">Build from source</a>
 </p>
 
-<h1 align="center">IMO Studio</h1>
-<p align="center">An alternative RuStudio modified for low-end phones and laptops. Unofficial RuStudio fork. Created by @imnotnathan99 on TikTok.</p>
+![IMO Studio on Android showing a baseplate between the Toolbox and Explorer, with touch controls in the viewport](docs/screenshots/editor.webp)
 
-## What changed from RuStudio
+IMO Studio is an independent fork of [RuStudio](https://github.com/rustudio-org/rustudio) with touch controls for building scenes, selecting objects, and editing scripts. Start from a template or open an existing place on your device.
 
-Modified in December 2026:
+## Downloads
 
-- Tuned to run better on phones, with less lag and fewer crashes
-- New UI, name and logo
-- Some features changed or removed
+[Build 24 preview](https://github.com/imnotnathan99-dev/IMO-Studio/releases/tag/build-24) · [SHA-256 checksums](https://github.com/imnotnathan99-dev/IMO-Studio/releases/download/build-24/SHA256SUMS.txt) · [Previous release (Build 23)](https://github.com/imnotnathan99-dev/IMO-Studio/releases/tag/build-23)
 
-## Before you use it
+> [!IMPORTANT]
+> **Back up your projects outside the app before updating.** The Android preview uses separate debug signing keys. If Android rejects the update, export your work before uninstalling. Uninstalling can erase local projects.
 
-- IMO Studio is **not made, approved or supported by Roblox**.
-- It works with Roblox files and services. This may go against Roblox’s Terms of Use. Use it at your own risk.
-- Signing in with your Roblox account can put that account at risk. Never share your password or cookie with anyone.
-- Back up your places before you open or edit them.
-
-## [Download Build 24 preview](https://github.com/imnotnathan99-dev/IMO-Studio/releases/tag/build-24)
-
-**Back up your projects first.** These APKs have separate debug signatures and may fail to update an existing installation. Uninstalling can erase local data.
-
-| Device | Download |
-| --- | --- |
-| Most Android phones | [ARM64 APK](https://github.com/imnotnathan99-dev/IMO-Studio/releases/download/build-24/IMO-Studio-arm64-v8a.apk) |
-| 32-bit ARM Android | [ARMv7 APK](https://github.com/imnotnathan99-dev/IMO-Studio/releases/download/build-24/IMO-Studio-armeabi-v7a.apk) |
-| Intel/AMD Android | [x86-64 APK](https://github.com/imnotnathan99-dev/IMO-Studio/releases/download/build-24/IMO-Studio-x86_64.apk) |
-| Windows x64 | [Windows ZIP](https://github.com/imnotnathan99-dev/IMO-Studio/releases/download/build-24/IMO-Studio-Windows-x64.zip) |
-| Linux x86-64 | [Linux archive](https://github.com/imnotnathan99-dev/IMO-Studio/releases/download/build-24/IMO-Studio-Linux-x86_64.tar.gz) |
-
-[Verify Build 24 downloads](https://github.com/imnotnathan99-dev/IMO-Studio/releases/download/build-24/SHA256SUMS.txt)
-
-### Mobile update preview
-
-The Actions workflow builds Windows x64, Linux x86-64, Android ARM64, ARMv7 (32-bit ARM) and x86-64. Android requires Android 9 or newer and compatible graphics. Choose a package for your OS architecture. Test signatures may differ from your installed app. Keep your projects backed up. The older Build 23 downloads below do not include this preview.
-
-- In Settings, choose Font Pack to switch between Builder Sans and Minecraft.
-- Copy All and Cut All act on the whole script. Paste uses the caret or selection. Undo restores edits.
-- In touch Explorer, turn on Multi Select to toggle objects, then copy or cut. Turn it off and select a destination before pasting into it.
-- For a personal mobile MCP server, follow the [Cloudflare setup](tools/mcp-worker/README.md).
-
-## Download Build 23
-
-[Open all downloads on GitHub Releases](https://github.com/imnotnathan99-dev/IMO-Studio/releases/tag/build-23)
-
-| Device | Download | Installation |
+| Device | Direct download | Installation |
 | --- | --- | --- |
-| Android 9+ · ARM64 | [APK](packages/IMO-Studio-23.apk) | Open the APK and select **Mobile** during setup. |
-| Windows · x64 | [Windows ZIP](packages/IMO-Studio-Windows-x64.zip) | Extract the ZIP, then run `install.cmd` or launch `rustudio.exe` directly. |
-| Linux · x86-64 | [Linux archive](packages/IMO-Studio-Linux-x86_64.tar.gz) | Extract the archive and run `sh install.sh` in the extracted folder. Launch with `~/.local/bin/imo-studio`. |
+| Most Android phones and tablets | [ARM64 APK](https://github.com/imnotnathan99-dev/IMO-Studio/releases/download/build-24/IMO-Studio-arm64-v8a.apk) | Open the APK on a 64-bit ARM device. |
+| Android with a 32-bit ARM system | [ARMv7 APK](https://github.com/imnotnathan99-dev/IMO-Studio/releases/download/build-24/IMO-Studio-armeabi-v7a.apk) | Open the APK on a 32-bit ARM device. |
+| Android on Intel or AMD | [x86-64 APK](https://github.com/imnotnathan99-dev/IMO-Studio/releases/download/build-24/IMO-Studio-x86_64.apk) | Use this for x86-64 Android devices and emulators. |
+| Windows x64 | [Windows ZIP](https://github.com/imnotnathan99-dev/IMO-Studio/releases/download/build-24/IMO-Studio-Windows-x64.zip) | Extract the ZIP, then run `install.cmd` or open `rustudio.exe`. |
+| Linux x86-64 | [Linux archive](https://github.com/imnotnathan99-dev/IMO-Studio/releases/download/build-24/IMO-Studio-Linux-x86_64.tar.gz) | Extract the archive, run `sh install.sh`, then launch `~/.local/bin/imo-studio`. |
 
-[Verify downloads with SHA-256](packages/SHA256SUMS.txt). The Android APK is a debug-signed test build. Back up your projects before updating. Desktop installs have separate shortcuts but may share settings and local data with RuStudio.
+Android requires **Android 9 or later** and compatible graphics. Choose the APK for your Android system architecture. Desktop installations may share settings and local data with RuStudio.
 
-## On your phone
+## Getting started
 
-- **Home** opens a new place, local files, Roblox place IDs and performance controls.
-- **Panels** opens Explorer, Properties, Toolbox and the assistant. **Tools** holds extra editing controls.
-- **Lite** lowers 3D resolution to 33% with a 30 FPS limit. **Balanced** adjusts detail automatically. **Quality** favors sharper graphics.
-- **Forma** can share a model with the Android app.
-- **AI** can inspect isolated parts with `observer_view`. Play and Run remain manual. Only connect trusted clients. The Android MCP feature uses RuStudio’s shared relay, which carries tool requests, responses and previews.
+### Create or open a place
+
+| Templates | Local projects |
+| --- | --- |
+| [![Templates including Baseplate, Flat Terrain, Platformer, and Laser Tag](docs/screenshots/templates.webp)](docs/screenshots/templates.webp) | [![Files screen with Open File and Folder buttons](docs/screenshots/files.webp)](docs/screenshots/files.webp) |
+| Choose **Templates → Baseplate** for an empty scene, or pick a gameplay template to explore a working example. | In **Files**, choose **Open File** for an `.rbxl` or `.rbxlx` place. Choose **Folder** for a Rojo project. |
+
+### Edit on a touchscreen
+
+- **Build a scene.** Open **Panels → Toolbox** to find assets. Use **Move**, **Scale**, and **Rotate** to position them in the viewport.
+- **Move several objects.** In **Explorer**, turn on **Multi Select**, tap each object, then choose **Cut**. Turn off **Multi Select**, select the destination, and tap **Paste**.
+- **Edit Luau.** **Copy All** and **Cut All** act on the entire script. **Paste** inserts text at the cursor or replaces the selection. **Undo** restores the previous edit.
+- **Adjust the display.** Choose **Lite** to reduce rendering load, **Balanced** for automatic detail adjustments, or **Quality** for sharper graphics. Switch between Minecraft and Builder Sans in **Settings → Addons → Font pack**.
+
+## MCP setup
+
+The optional Model Context Protocol (MCP) connection lets a compatible client inspect a scene or make edits with the permissions you grant.
+
+![Android MCP Server settings showing the Cloud MCP relay field, permissions tab, and connection controls](docs/screenshots/mcp.webp)
+
+On desktop, use the local endpoint shown in **MCP Server**. On mobile, use the shared RuStudio relay or [deploy your own Cloudflare Worker](tools/mcp-worker/README.md).
+
+1. In **MCP Server → General**, enter your relay’s HTTPS origin and select **Apply**.
+2. Configure the relay with the new token, review **Permissions**, and enable MCP.
+3. Use **Copy URL** to connect your client. Check **Activity** to review requests.
+
+Only use a relay you trust. It receives your token and carries requests and responses. Changing relays generates a new URL and token and turns MCP off until you enable it again.
 
 ## Build from source
 
-Use a stable Rust toolchain with Cargo. On Ubuntu install `pkg-config libasound2-dev libudev-dev build-essential`. On Windows use the MSVC toolchain with Visual Studio C++ build tools and the Windows SDK. Double-click `Build-and-install-Windows.cmd` in the extracted source directory to compile and install locally, or build manually. Run `cargo build --release --locked -p rustudio --bin rustudio`. The desktop binary keeps its upstream filename. See [Android build instructions](IMO-STUDIO.md) and [upstream documentation](UPSTREAM.md).
+Install stable Rust and Cargo. On Ubuntu, install `build-essential`, `pkg-config`, `libasound2-dev`, and `libudev-dev`. On Windows, use the MSVC toolchain with Visual Studio C++ Build Tools and the Windows SDK.
 
-## Credits
+```sh
+cargo build --release --locked -p rustudio --bin rustudio
+```
 
-Based on [RuStudio 0.11.4](https://github.com/rustudio-org/rustudio/tree/edff2965812f9c97f8db61b45a2502b0b9cebfc1). Independent project, unaffiliated with Roblox Corporation or the upstream developers. See [GPL-3.0-only](LICENSE), [credits](CREDITS.md) and [font notes](assets/imo/README.txt). Third-party assets retain their respective rights.
+The desktop executable keeps the upstream name `rustudio`. Windows users can also run [Build-and-install-Windows.cmd](Build-and-install-Windows.cmd). For Android, see the [build script](tools/android/build-apk.sh) and [Android notes](IMO-STUDIO.md).
+
+## Project and license
+
+Maintained by [@imnotnathan99](https://www.tiktok.com/@imnotnathan99) and based on [RuStudio 0.11.4](https://github.com/rustudio-org/rustudio/tree/edff2965812f9c97f8db61b45a2502b0b9cebfc1). IMO Studio is independent of Roblox Corporation and the upstream developers. Using an unofficial client with Roblox services may put your account at risk. Never share your password or session cookie.
+
+[GPL-3.0-only](LICENSE) · [Credits](CREDITS.md) · [Font notices](assets/imo/README.txt) · [Upstream documentation](UPSTREAM.md)
