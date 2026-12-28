@@ -21,7 +21,21 @@ Modified in December 2026:
 - Signing in with your Roblox account can put that account at risk. Never share your password or cookie with anyone.
 - Back up your places before you open or edit them.
 
-## Mobile update preview
+## [Download Build 24 preview](https://github.com/imnotnathan99-dev/IMO-Studio/releases/tag/build-24)
+
+**Back up your projects first.** These APKs have separate debug signatures and may fail to update an existing installation. Uninstalling can erase local data.
+
+| Device | Download |
+| --- | --- |
+| Most Android phones | [ARM64 APK](https://github.com/imnotnathan99-dev/IMO-Studio/releases/download/build-24/IMO-Studio-arm64-v8a.apk) |
+| 32-bit ARM Android | [ARMv7 APK](https://github.com/imnotnathan99-dev/IMO-Studio/releases/download/build-24/IMO-Studio-armeabi-v7a.apk) |
+| Intel/AMD Android | [x86-64 APK](https://github.com/imnotnathan99-dev/IMO-Studio/releases/download/build-24/IMO-Studio-x86_64.apk) |
+| Windows x64 | [Windows ZIP](https://github.com/imnotnathan99-dev/IMO-Studio/releases/download/build-24/IMO-Studio-Windows-x64.zip) |
+| Linux x86-64 | [Linux archive](https://github.com/imnotnathan99-dev/IMO-Studio/releases/download/build-24/IMO-Studio-Linux-x86_64.tar.gz) |
+
+[Verify Build 24 downloads](https://github.com/imnotnathan99-dev/IMO-Studio/releases/download/build-24/SHA256SUMS.txt)
+
+### Mobile update preview
 
 The Actions workflow builds Windows x64, Linux x86-64, Android ARM64, ARMv7 (32-bit ARM) and x86-64. Android requires Android 9 or newer and compatible graphics. Choose a package for your OS architecture. Test signatures may differ from your installed app. Keep your projects backed up. The older Build 23 downloads below do not include this preview.
 
