@@ -551,6 +551,10 @@ impl Mcp {
         }
         #[cfg(any(target_arch = "wasm32", target_os = "ios", target_os = "android"))]
         {
+            #[cfg(any(target_os = "ios", target_os = "android"))]
+            if !self.settings.relay_origin.is_empty() {
+                return Some(format!("{}/__mcp/{}", self.settings.relay_origin, self.settings.session_id));
+            }
             self.web
                 .as_ref()
                 .and_then(|w| w.mcp_url())
@@ -649,7 +653,22 @@ impl Mcp {
             self.stop_server();
         }
         if want && self.web.is_none() && self.error.is_none() {
-            self.web = Some(web_transport::WebTransport::start(
+            #[cfg(any(target_os = "ios", target_os = "android"))]
+            let transport = if self.settings.relay_origin.is_empty() {
+                web_transport::relay_ws_url()
+            } else if let Some(origin) = settings::relay_origin(&self.settings.relay_origin) {
+                format!("wss://{}/__mcp_ws", &origin["https://".len()..])
+            } else {
+                self.error = Some("Invalid MCP relay origin".into());
+                return;
+            };
+            #[cfg(any(target_os = "ios", target_os = "android"))]
+            let start = |session, token, required, info, ctx| {
+                web_transport::WebTransport::start_with_url(transport, session, token, required, info, ctx)
+            };
+            #[cfg(target_arch = "wasm32")]
+            let start = web_transport::WebTransport::start;
+            self.web = Some(start(
                 self.settings.session_id.clone(),
                 self.settings.token.clone(),
                 self.settings.require_token,
