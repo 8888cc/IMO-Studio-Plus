@@ -31,6 +31,17 @@
         android:allowBackup="false">
 
         <activity
+            android:name="io.github.rippelz.rustudio.LaunchActivity"
+            android:exported="true"
+            android:theme="@android:style/Theme.NoTitleBar.Fullscreen">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+
+        </activity>
+
+        <activity
             android:name="io.github.rippelz.rustudio.RustudioActivity"
             android:label="IMO Studio"
             android:exported="true"
@@ -44,11 +55,6 @@
             <meta-data
                 android:name="android.app.lib_name"
                 android:value="rustudio_android" />
-
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
 
             <!-- Firebase Test Lab Game Loop automated test entrypoint -->
             <intent-filter>

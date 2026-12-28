@@ -758,6 +758,46 @@ impl Editor {
         section_divider(ui);
         ui.add_space(12.0);
 
+        #[cfg(any(target_os = "ios", target_os = "android"))]
+        {
+            section_heading(ui, "Cloud MCP relay");
+            let id = ui.id().with("relay_origin");
+            let mut draft = ui.ctx().data(|d| d.get_temp::<String>(id))
+                .unwrap_or_else(|| self.mcp.settings.relay_origin.clone());
+            ui.label("Only use a server you trust. It receives your token and can send tools to Studio.");
+            ui.add(egui::TextEdit::singleline(&mut draft)
+                .hint_text("https://my-relay.workers.dev").desired_width(f32::INFINITY));
+            let parsed = super::settings::relay_origin(&draft);
+            if parsed.is_none() {
+                ui.label("Enter an HTTPS origin without a path, port or credentials.");
+            }
+            ui.label("Changing servers rotates the token and URL, and turns MCP off until you enable it.");
+            let mut apply = false;
+            ui.horizontal_wrapped(|ui| {
+                apply = ui.add_enabled(parsed.is_some(), egui::Button::new("Apply")).clicked();
+                if ui.button("Use default").clicked() {
+                    draft.clear();
+                    apply = true;
+                }
+                ui.hyperlink_to("Cloudflare setup", "https://github.com/imnotnathan99-dev/IMO-Studio/tree/imo-mobile/tools/mcp-worker");
+            });
+            if apply {
+                if let Some(origin) = super::settings::relay_origin(&draft) {
+                    draft = origin.clone();
+                    if origin != self.mcp.settings.relay_origin {
+                        self.mcp.settings.enabled = false;
+                        self.mcp.retry();
+                        self.mcp.settings.relay_origin = origin;
+                        self.mcp.settings.session_id = super::settings::new_session_id();
+                        self.mcp.settings.token = super::settings::new_token();
+                        self.mcp.settings.require_token = true;
+                        changed = true;
+                    }
+                }
+            }
+            ui.ctx().data_mut(|d| d.insert_temp(id, draft));
+            ui.add_space(12.0);
+        }
         section_heading(ui, "Transport");
         ui.add_space(8.0);
         setting_row(ui, narrow, "Protocol", |ui| {

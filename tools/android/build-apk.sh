@@ -5,7 +5,7 @@
 #   tools/android/build-apk.sh                 # arm64-v8a release APK (real devices)
 #   tools/android/build-apk.sh --arm32         # armeabi-v7a 32-bit ARM release APK
 #   tools/android/build-apk.sh --x86_64        # x86_64 APK (local Android emulator)
-#   tools/android/build-apk.sh --universal     # arm64-v8a + x86_64 APK
+#   tools/android/build-apk.sh --universal     # arm64-v8a + armeabi-v7a + x86_64 APK
 #   tools/android/build-apk.sh --profile agent # faster incremental build profile
 
 # Output: target/android/rustudio-<version>-<abi>.apk
@@ -34,7 +34,7 @@ while [ "$#" -gt 0 ]; do
             OUT_SUFFIX="x86_64"
             ;;
         --universal)
-            ABIS=("arm64-v8a" "x86_64")
+            ABIS=("arm64-v8a" "armeabi-v7a" "x86_64")
             OUT_SUFFIX="universal"
             ;;
         --profile)

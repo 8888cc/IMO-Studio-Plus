@@ -1846,7 +1846,13 @@ fn vim_clipboard_text(explicit: bool) -> Option<String> {
 /// Reads plain-text clipboard contents across Wayland, Android, iOS, Web, and
 /// in-app clipboard fallbacks.
 pub(crate) fn read_text_clipboard() -> Option<String> {
-    crate::wayland_dnd::read_selection_text().or_else(crate::android_bridge::clipboard_get)
+    #[cfg(not(any(target_arch = "wasm32", target_os = "android", target_os = "ios")))]
+    {
+        crate::wayland_dnd::read_selection_text()
+            .or_else(|| arboard::Clipboard::new().ok()?.get_text().ok())
+    }
+    #[cfg(any(target_arch = "wasm32", target_os = "android", target_os = "ios"))]
+    crate::android_bridge::clipboard_get()
 }
 
 /// Non-prompting check used to enable/disable Paste UI items without triggering
@@ -1900,6 +1906,8 @@ enum ScriptToolbarAction {
     Undo,
     Redo,
     SelectAll,
+    CopyAll,
+    CutAll,
     Copy,
     Cut,
     Paste,
@@ -3394,6 +3402,23 @@ impl Editor {
         } else {
             screen_rect.bottom()
         };
+        let mut pending_toolbar_action = None;
+        if !web_dom_mode && ui.available_height().min(ime_visible_bottom - ui.cursor().top()) > 105.0 {
+            ui.horizontal_wrapped(|ui| {
+                ui.spacing_mut().item_spacing = egui::vec2(4.0, 3.0);
+                ui.spacing_mut().interact_size.y = if touch_editor { 36.0 } else { 24.0 };
+                for (label, action) in [
+                    ("Copy All", ScriptToolbarAction::CopyAll),
+                    ("Cut All", ScriptToolbarAction::CutAll),
+                    ("Paste", ScriptToolbarAction::Paste),
+                    ("Undo", ScriptToolbarAction::Undo),
+                ] {
+                    if ui.button(label).clicked() {
+                        pending_toolbar_action = Some(action);
+                    }
+                }
+            });
+        }
         let mut full_avail = ui.available_rect_before_wrap();
         if ime_h > 0.0 {
             full_avail.max.y = full_avail.max.y.min(ime_visible_bottom).max(full_avail.min.y);
@@ -3453,7 +3478,6 @@ impl Editor {
         let mut sel_bounds: Option<egui::Rect> = None;
         let mut has_selection = false;
         let mut script_had_focus = focused;
-        let mut pending_toolbar_action: Option<ScriptToolbarAction> = None;
         let mut hover_card_data: Option<(egui::Pos2, Option<analysis::HoverInfo>, Vec<runtime::ScriptDiag>)> = None;
         let mut addon_hover_query: Option<(egui::Pos2, usize, usize, usize, String)> = None;
         let mut clicked_color_swatch: Option<(usize, egui::Rect)> = None;
@@ -5337,6 +5361,17 @@ impl Editor {
 
         if let Some(act) = pending_toolbar_action {
             match act {
+                ScriptToolbarAction::CopyAll => {
+                    // Keep the caret and selection intact for the next paste.
+                    if let Some(buf) = self.scripts.bufs.get(&r).filter(|b| !b.text.is_empty()) {
+                        crate::android_bridge::clipboard_set(&buf.text);
+                        ui.ctx().copy_text(buf.text.clone());
+                    }
+                }
+                ScriptToolbarAction::CutAll => {
+                    self.script_mobile_action(ui.ctx(), r, ScriptMobileAction::SelectAll);
+                    self.exec_script_edit_action(ui.ctx(), r, "cut");
+                }
                 ScriptToolbarAction::Copy => {
                     self.exec_script_edit_action(ui.ctx(), r, "copy");
                 }

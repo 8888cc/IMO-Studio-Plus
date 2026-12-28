@@ -135,6 +135,7 @@ pub struct McpSettings {
     pub port: u16,
     /// Stable per-browser session id used for the Web MCP relay URL (`/__mcp/<session_id>`).
     pub session_id: String,
+    pub relay_origin: String,
     /// Calls must carry `Authorization: Bearer <token>` (or OAuth 2.1 on Web).
     pub require_token: bool,
     pub token: String,
@@ -148,6 +149,7 @@ impl Default for McpSettings {
             enabled: false,
             port: DEFAULT_PORT,
             session_id: String::new(),
+            relay_origin: String::new(),
             require_token: true,
             token: String::new(),
             groups: Groups::default(),
@@ -171,6 +173,31 @@ pub fn path() -> Option<PathBuf> {
     #[cfg(target_arch = "wasm32")]
     {
         None
+    }
+}
+
+/// Only a bare HTTPS origin. Never put credentials or a route in the relay URL.
+pub fn relay_origin(input: &str) -> Option<String> {
+    let raw = input.trim();
+    if raw.is_empty() {
+        return Some(String::new());
+    }
+    let host = raw.strip_prefix("https://")?.trim_end_matches('/');
+    if host.len() > 253 || !host.contains('.') || host.split('.').any(|label| {
+        label.is_empty() || label.len() > 63 || label.starts_with('-') || label.ends_with('-')
+            || !label.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-')
+    }) {
+        return None;
+    }
+    Some(format!("https://{}", host.to_ascii_lowercase()))
+}
+
+#[test]
+fn validates_relay_origins() {
+    assert_eq!(relay_origin(" https://Demo.workers.dev/ ").as_deref(), Some("https://demo.workers.dev"));
+    assert_eq!(relay_origin("").as_deref(), Some(""));
+    for bad in ["http://a.dev", "https://a.dev/ws", "https://x@a.dev", "https://a.dev?key=1", "https://a..dev"] {
+        assert_eq!(relay_origin(bad), None);
     }
 }
 

@@ -595,6 +595,24 @@ impl Editor {
         let touch_multi = !mobile
             && (cfg!(any(target_os = "ios", target_os = "android"))
                 || rustudio_core::rustudio_settings::touch_device());
+        if (mobile || touch_multi) && self.explorer.renaming.is_none() {
+            let selected = !self.game.doc.selection.is_empty();
+            let paste = self.has_paste_data();
+            ui.horizontal_wrapped(|ui| {
+                ui.spacing_mut().item_spacing = egui::vec2(4.0, 4.0);
+                ui.spacing_mut().interact_size.y = 36.0;
+                for (label, action, enabled) in [
+                    ("Paste", if selected { "paste_into" } else { "paste" }, paste),
+                    ("Copy", "copy", selected),
+                    ("Cut", "cut", selected),
+                ] {
+                    if ui.add_enabled(enabled, egui::Button::new(label)).clicked() {
+                        self.run_action(action);
+                    }
+                }
+                ui.toggle_value(&mut self.explorer.multi_select, "Multi Select");
+            });
+        }
         if mobile && self.explorer.renaming.is_some() {
             // Pin the rename box at the top of Explorer on mobile so shrinking
             // the drawer above Android's soft keyboard never scrolls or unmounts

@@ -1,14 +1,16 @@
 name: IMO Studio desktop and Android
 on:
   push:
-    branches: [main]
+    branches: [main, imo-mobile]
     paths:
       - 'src/**'
       - 'crates/**'
       - 'Cargo.*'
       - 'tools/windows/**'
       - 'tools/linux/**'
-      - 'packages/IMO-Studio-23.apk'
+      - 'tools/android/**'
+      - 'assets/**'
+      - '.github/workflows/release.yml'
   workflow_dispatch:
 permissions:
   contents: read
@@ -53,33 +55,47 @@ jobs:
             dist/*.tar.gz
             dist/*.zip
           if-no-files-found: error
-  release:
-    if: github.ref == 'refs/heads/main'
-    needs: desktop
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
+  android:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { flag: arm32, abi: armeabi-v7a, target: armv7-linux-androideabi }
+          - { flag: arm64, abi: arm64-v8a, target: aarch64-linux-android }
+          - { flag: x86_64, abi: x86_64, target: x86_64-linux-android }
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - uses: actions/download-artifact@v4
+      - uses: dtolnay/rust-toolchain@stable
         with:
-          pattern: desktop-*
-          merge-multiple: true
-          path: dist
-      - name: Check APK and package release
-        run: |
-          sha256sum -c packages/ANDROID.sha256
-          cp packages/IMO-Studio-23.apk dist/
-          cd dist
-          sha256sum IMO-Studio-23.apk IMO-Studio-Windows-x64.zip IMO-Studio-Linux-x86_64.tar.gz > SHA256SUMS.txt
-      - name: Publish build 23 if absent
+          targets: ${{ matrix.target }}
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Package current sources and verify ABI
         env:
-          GH_TOKEN: ${{ github.token }}
+          ABI: ${{ matrix.abi }}
+          FLAG: ${{ matrix.flag }}
+          ANDROID_KEYSTORE: ${{ runner.temp }}/studio.keystore
+          KEYSTORE_B64: ${{ github.ref == 'refs/heads/main' && secrets.KEYSTORE_B64 || '' }}
         run: |
-          if gh release view build-23 >/dev/null 2>&1; then
-            echo "Build 23 is already published. New desktop builds are available in Actions artifacts."
-            exit 0
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > "$ANDROID_KEYSTORE"
+          else
+            echo "::warning::Test signature only. This build cannot upgrade a differently signed install."
           fi
-          gh release create build-23 dist/* --target "$GITHUB_SHA" --title "IMO Studio · Build 23" --notes "Android ARM64 test APK, Windows x64 and Linux x86-64. See README for installation and credits."
+          unset KEYSTORE_B64
+          export ANDROID_VERSION_CODE=$((20000000 + GITHUB_RUN_NUMBER))
+          bash tools/android/build-apk.sh "--$FLAG"
+          mkdir -p dist
+          apk="dist/IMO-Studio-$ABI.apk"
+          cp target/android/*-"$ABI".apk "$apk"
+          unzip -Z1 "$apk" | grep -Fx "lib/$ABI/librustudio_android.so"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-${{ matrix.abi }}
+          path: dist/*.apk
+          if-no-files-found: error

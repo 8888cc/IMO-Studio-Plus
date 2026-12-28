@@ -169,7 +169,7 @@ public class RustudioActivity extends NativeActivity {
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
-        extractBundledResources();
+        extractBundledResources(this);
         handleIncomingIntent(getIntent());
         super.onCreate(savedInstanceState);
         try {
@@ -1090,18 +1090,25 @@ public class RustudioActivity extends NativeActivity {
             return;
         }
         if (Intent.ACTION_VIEW.equals(action) && intent.getData() != null) {
-            String copied = copyUriToImports(intent.getData());
-            if (copied != null) {
-                pendingOpenPath.set(copied);
-                safeNativePendingOpenDirty();
-            }
+            Uri uri = intent.getData();
+            new Thread(() -> {
+                try {
+                    String copied = copyUriToImports(uri);
+                    if (copied != null) {
+                        pendingOpenPath.set(copied);
+                        safeNativePendingOpenDirty();
+                    }
+                } catch (RuntimeException e) {
+                    Log.w(TAG, "Could not import project", e);
+                }
+            }, "project-import").start();
         }
     }
 
-    private void extractBundledResources() {
-        File outRoot = new File(getFilesDir(), "resources");
+    static synchronized void extractBundledResources(Context context) {
+        File outRoot = new File(context.getFilesDir(), "resources");
         File stampFile = new File(outRoot, ".version");
-        String currentVersion = getAppVersionStamp();
+        String currentVersion = getAppVersionStamp(context);
         if (stampFile.isFile()) {
             try {
                 byte[] existing = readAllBytes(stampFile);
@@ -1112,7 +1119,7 @@ public class RustudioActivity extends NativeActivity {
             }
         }
         try {
-            AssetManager assets = getAssets();
+            AssetManager assets = context.getAssets();
             copyAssetTree(assets, "resources", outRoot);
             if (!outRoot.exists()) {
                 outRoot.mkdirs();
@@ -1125,9 +1132,9 @@ public class RustudioActivity extends NativeActivity {
         }
     }
 
-    private String getAppVersionStamp() {
+    private static String getAppVersionStamp(Context context) {
         try {
-            PackageInfo pi = getPackageManager().getPackageInfo(getPackageName(), 0);
+            PackageInfo pi = context.getPackageManager().getPackageInfo(context.getPackageName(), 0);
             return pi.versionName + ":" + pi.lastUpdateTime;
         } catch (Exception e) {
             return "dev";
@@ -1960,7 +1967,7 @@ public class RustudioActivity extends NativeActivity {
                 if (cm != null && cm.hasPrimaryClip()) {
                     ClipData clip = cm.getPrimaryClip();
                     if (clip != null && clip.getItemCount() > 0) {
-                        CharSequence seq = clip.getItemAt(0).coerceToText(this);
+                        CharSequence seq = clip.getItemAt(0).getText();
                         if (seq != null) {
                             out.set(seq.toString());
                         }
