@@ -605,6 +605,7 @@ impl Editor {
                     ("Paste", "paste", "clipboard", paste),
                     ("Copy", "copy", "copy", selected),
                     ("Cut", "cut", "scissors", selected),
+                    ("Delete", "delete", "trash", selected),
                 ] {
                     let caption = crate::icons::action_label(icon, label, 12.0);
                     if ui.add_enabled(enabled, egui::Button::new(caption)).clicked() {
@@ -613,6 +614,7 @@ impl Editor {
                         match action {
                             "copy" => { self.copy(); }
                             "cut" => self.cut(),
+                            "delete" => self.run_action("delete"),
                             _ => self.paste(selected),
                         }
                     }

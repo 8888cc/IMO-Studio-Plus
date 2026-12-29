@@ -1,61 +1,52 @@
 //! One-way RuForma file connection. No Roblox credentials leave the editor.
 use crate::app::Editor;
-use egui::{ColorImage, TextureHandle};
+
 use rbx_dom_weak::{InstanceBuilder, WeakDom};
 use rustudio_core::asset_import::{import_local_bytes, TargetKind};
 use std::{io::Read, path::PathBuf, sync::mpsc::{channel,Receiver}, time::{Duration,Instant}};
 #[cfg(any(target_os="android",target_os="ios"))]
 use rustudio_core::ios_dialog as rfd;
 const API:&str="https://imo-ruforma-link.imo-ruforma.workers.dev";
-const PRICE:u64=10_000;
+
 fn owner(username:&str)->bool {username.eq_ignore_ascii_case("imnotnathan99")}
 
 enum Response {
-    Locked,
-    Pending(u64, Option<ColorImage>),
-    Ready,
+    Paired(String,String),
+    Preview(u64,WeakDom,String),
     Imported(u64, WeakDom, String),
 }
 #[derive(Default)]
 pub(super) struct Bridge {
     account:Option<u64>,
     unlocked:bool,
-    requested:bool,
     task:Option<Receiver<Result<Response,String>>>,
-    qr:Option<TextureHandle>,
-    total:u64,
-    next:Option<Instant>,
+    password:String,
+    sender:String,
+    inbox:String,
+    expires:Option<Instant>,
+    preview:Option<(u64,WeakDom,String)>,
     message:String,
 }
 
-fn check(uid:u64, create:bool, have_image:bool)->Result<Response,String>{
-    let endpoint=if create {"donate"} else {"status"};
-    let body=serde_json::json!({"account":uid}).to_string();
-    let mut r=ureq::post(format!("{API}/api/{endpoint}"))
-        .config().timeout_global(Some(Duration::from_secs(18))).build()
+fn exchange(endpoint:&str,uid:u64,secret:String,doc:u64)->Result<Response,String>{
+    let body=serde_json::json!({"account":uid,"secret":secret}).to_string();
+    let mut r=ureq::post(format!("{API}/v2/{endpoint}"))
+        .config().timeout_global(Some(Duration::from_secs(60))).build()
         .header("Content-Type","application/json").send(body.as_bytes())
-        .map_err(|_|"Connection check failed. Retry before paying.")?;
-    let mut s=String::new();
-    r.body_mut().with_config().limit(8192).reader().read_to_string(&mut s).map_err(|_|"Incomplete response")?;
-    let v:serde_json::Value=serde_json::from_str(&s).map_err(|_|"Unexpected response")?;
-    if v["account"].as_u64()!=Some(uid) || v["price"].as_u64()!=Some(PRICE) {return Err("Account or price mismatch".into());}
-    match v["status"].as_str(){
-        Some("paid")=>Ok(Response::Ready),
-        Some("locked"|"expired"|"cancelled")=>Ok(Response::Locked),
-        Some("pending")=>{
-            let total=v["amount"].as_u64().filter(|n| (PRICE..=PRICE+999).contains(n)).ok_or("Check the QR total")?;
-            if have_image {return Ok(Response::Pending(total,None));}
-            let id=v["trx_id"].as_str().filter(|s|s.starts_with("QRIS")&&s.len()<97&&s.bytes().all(|b|b.is_ascii_alphanumeric()||b==b'-'||b==b'_')).ok_or("Invalid payment ID")?;
-            let mut res=ureq::get(format!("{API}/api/qr?id={id}")).config().timeout_global(Some(Duration::from_secs(15))).build()
-                .call().map_err(|_|"QR unavailable. Retry to resume.")?;
-            let mut bytes=Vec::new();
-            res.body_mut().with_config().limit(1<<20).reader().read_to_end(&mut bytes).map_err(|_|"Incomplete QR")?;
-            if bytes.len()<24 || bytes[16..20]!=bytes[20..24] || !(80..=2048).contains(&u32::from_be_bytes(bytes[16..20].try_into().unwrap())) {return Err("Invalid QR size".into());}
-            let im=image::load_from_memory_with_format(&bytes,image::ImageFormat::Png).map_err(|_|"Unreadable QR")?.to_rgba8();
-            Ok(Response::Pending(total,Some(ColorImage::from_rgba_unmultiplied([im.width() as usize,im.height() as usize],&im))))
-        }
-        _=>Err("Payment could not be verified. Check your wallet before retrying.".into())
+        .map_err(|_|"Could not connect. Check your password, account and network.")?;
+    if r.status().as_u16()==204 {return Err("Nothing sent yet. Send from RuForma and try again.".into());}
+    let mut bytes=Vec::new();
+    let max=if endpoint=="pair"{2048}else{16<<20};
+    r.body_mut().with_config().limit(max).reader().read_to_end(&mut bytes).map_err(|_|"Incomplete response")?;
+    if endpoint=="pair" {
+        let v:serde_json::Value=serde_json::from_slice(&bytes).map_err(|_|"Invalid response")?;
+        let key=|k:&str|v[k].as_str().filter(|s|s.len()==32&&s.bytes().all(|b|b.is_ascii_hexdigit())).map(str::to_owned).ok_or("Wrong password or already claimed by another account");
+        return Ok(Response::Paired(key("send")?,key("read")?));
     }
+    if !bytes.starts_with(b"glTF"){return Err("Missing or expired transfer".into());}
+    let dom=import_local_bytes("RuForma.glb",&bytes,None,TargetKind::Workspace)?;
+    let (dom,report)=prepare(dom,"RuForma")?;
+    Ok(Response::Preview(doc,dom,report))
 }
 
 fn prepare(mut dom:WeakDom, title:&str)->Result<(WeakDom,String),String>{
@@ -131,13 +122,7 @@ impl Bridge{
         if self.task.is_some(){return;}
         let (tx,rx)=channel();
         self.task=Some(rx);
-        self.next=None;
         std::thread::spawn(move||{let _=tx.send(work());});
-    }
-    fn request(&mut self,uid:u64,create:bool){
-        let have=self.qr.is_some();
-        self.requested=true;
-        self.run(move||check(uid,create,have));
     }
 }
 impl Editor {
@@ -161,14 +146,15 @@ impl Editor {
         };
         b.task=None;
         match reply {
-            Ok(Response::Ready)=>{b.unlocked=true;b.qr=None;b.message="Connected to RuForma".into();}
-            Ok(Response::Locked)=>{
-                b.message=if b.total>0 {"QR closed. Check your wallet before creating another."}else{""}.into();
-                b.total=0;b.qr=None;b.next=None;
+            Ok(Response::Paired(sender,inbox))=>{
+                b.unlocked=true;b.sender=sender;b.inbox=inbox;
+                b.expires=Some(Instant::now()+Duration::from_secs(900));
+                b.message="Pair code ready. Paste it in RuForma → IMO.".into();
             }
-            Ok(Response::Pending(total,img))=>{
-                if let Some(image)=img {b.qr=Some(ctx.load_texture("IMO QRIS",image,egui::TextureOptions::NEAREST));}
-                b.total=total;b.message="Waiting for payment…".into();b.next=Some(Instant::now()+Duration::from_secs(4));
+            Ok(Response::Preview(doc,dom,report))=>{
+                if self.game.doc.id==doc && !self.game.is_playing(){
+                    b.preview=Some((doc,dom,report));b.message.clear();
+                }else{b.message="Place changed. Receive again in Edit mode.".into();}
             }
             Ok(Response::Imported(doc,dom,report))=>{
                 if !b.unlocked || self.game.doc.id!=doc || self.game.is_playing() || self.place_loading(){
@@ -181,7 +167,7 @@ impl Editor {
                 self.mcp.ruforma.message=report.clone();
                 self.info(format!("Imported from RuForma · {report}"));
             }
-            Err(msg)=>{b.message=msg;b.next=None;if !b.unlocked{b.qr=None;b.total=0;}}
+            Err(msg)=>{b.message=msg;}
         }
     }
     pub(super) fn ruforma_ui(&mut self,ui:&mut egui::Ui){
@@ -194,11 +180,37 @@ impl Editor {
         if b.account!=Some(uid){return;}
         ui.strong(format!("@{username}  /  RuForma Studio"));
         if owner(&username){b.unlocked=true;}
+        let ready=b.task.is_none() && !self.game.is_playing();
+        let doc=self.game.doc.id;
+        if b.expires.is_some_and(|e|Instant::now()>=e){b.sender.clear();b.inbox.clear();}
+        if b.sender.is_empty(){
+            ui.label(if owner(&username){"Free owner access · Use the private owner password for direct transfers."}else{"Enter your access password. First use binds it to this Roblox account. Keep it for future sessions."});
+            ui.add(egui::TextEdit::singleline(&mut b.password).password(true).hint_text("Access password").char_limit(64));
+            if ui.add_enabled(ready&&!b.password.trim().is_empty(),egui::Button::new("Connect RuForma")).clicked(){
+                let key=b.password.trim().to_ascii_uppercase();b.password.clear();
+                b.run(move||exchange("pair",uid,key,doc));
+            }
+        }else{
+            ui.label("Private send code · one model · 15 minutes");
+            ui.monospace(&b.sender);
+            if ui.button("Copy pair code").clicked(){ui.ctx().copy_text(b.sender.clone());}
+            ui.small("RuForma → IMO → paste code → Connect → Send. The relay holds a temporary copy.");
+            if ui.add_enabled(ready&&b.preview.is_none(),egui::Button::new("Receive model")).clicked(){
+                let k=b.inbox.clone();b.run(move||exchange("receive",uid,k,doc));
+            }
+            if ready && ui.button("Forget pair code").clicked(){b.sender.clear();b.inbox.clear();b.preview=None;b.message.clear();}
+        }
+        if let Some((_,_,ref report))=b.preview{
+            ui.strong(format!("Incoming model · {report}"));
+            if ui.add_enabled(ready,egui::Button::new("Insert into Workspace")).clicked(){
+                if let Some((d,m,r))=b.preview.take(){
+                    b.sender.clear();b.inbox.clear();
+                    b.run(move||Ok(Response::Imported(d,m,r)));
+                }
+            }else if ui.button("Discard").clicked(){b.preview=None;b.sender.clear();b.inbox.clear();}
+        }
         if b.unlocked{
-            ui.colored_label(egui::Color32::from_rgb(94,221,155),"Connected · Local import");
-            ui.label("In RuForma, choose Download → GLB for animation clips and embedded textures. Use RBXM for Roblox parts and groups.");
-            ui.label("Choose the export below. IMO will insert one selected model into Workspace. You can undo the import.");
-            let ready=b.task.is_none() && !self.game.is_playing();
+            ui.separator();
             if ui.add_enabled(ready,egui::Button::new("Import from RuForma")).clicked(){
                 let picker=rfd::AsyncFileDialog::new().set_title("RuForma export").add_filter("RuForma", &["glb","rbxm","rbxmx"]);
                 if !self.dialogs.start(crate::file_dialog::Purpose::RuForma{account:uid,document:self.game.doc.id},picker,crate::file_dialog::Kind::PickFile){
@@ -206,22 +218,6 @@ impl Editor {
                 }
             }
             ui.small("MCP • Ask your AI to use upload_selection for a Roblox-ready model. Assets stored only on this device need Roblox IDs before publishing.");
-        }else{
-            ui.label("One-time access · Rp10.000 for this Roblox account");
-            ui.label("Import and organize local RuForma exports. No subscription. The exact QRIS total includes a unique payment code.");
-            if !b.requested {b.request(uid,false);}
-            if let Some(q)=&b.qr{
-                ui.strong(format!("Pay exactly Rp{}.{:03}",b.total/1000,b.total%1000));
-                let side=ui.available_width().min(232.);
-                ui.image((q.id(),egui::Vec2::splat(side)));
-                ui.small("Confirm the recipient and total in your wallet. Scan only once.");
-                if let Some(next)=b.next{
-                    if Instant::now()>=next {b.request(uid,false);}else{ui.ctx().request_repaint_after(next.saturating_duration_since(Instant::now()));}
-                }
-            }else if b.task.is_none() && (b.message.is_empty() || b.message.starts_with("QR closed")) && ui.button("Create QRIS for Rp10.000").clicked(){
-                b.request(uid,true);
-            }
-            if b.task.is_none() && ui.button("Check payment / Restore access").clicked(){b.request(uid,false);}
         }
         if b.task.is_some(){ui.spinner();}
         if !b.message.is_empty(){ui.label(&b.message);}
