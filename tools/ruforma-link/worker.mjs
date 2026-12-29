@@ -1,81 +1,58 @@
-// The editor supplies its signed-in numeric ID. The endpoint never receives a Roblox session.
-// It sells one entitlement for that ID. No identity or permission for Roblox uploads is issued.
-const price=10000;
-const headers={'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'};
-const idPattern=/^QRIS[A-Z0-9_-]{1,92}$/i;
-const fail=(code=400)=>new Response(null,{status:code,headers});
-const run=(env,sql,...args)=>env.DB.prepare(sql).bind(...args);
-const note=n=>'imo-rf-'+n;
-
-export function valid(t,n,old){
-  return t?.mode==='production' && idPattern.test(t.trx_id)
-    && t.note===note(n) && t.requested_amount===price
-    && Number.isInteger(t.unique_code) && t.unique_code>=0 && t.unique_code<=999
-    && t.amount===price+t.unique_code
-    && (!old || (old.trx===t.trx_id && old.amount===t.amount));
-}
-async function provider(env,path,init={}){
-  const r=await fetch(env.CHECKOUT+path,{...init,redirect:'error',signal:AbortSignal.timeout(8000)});
-  if(!r.ok)throw Error('Payment service unavailable');
-  return r;
-}
-async function handle(req,env){
-  const u=new URL(req.url);
-  if(req.method==='GET'&&u.pathname==='/health'){
-    await env.DB.prepare('SELECT 1 FROM connections LIMIT 1').first();
-    return Response.json({service:'imo-ruforma-link',checkout:!!env.CHECKOUT},{headers});
-  }
-  if(!env.CHECKOUT)return fail(503);
-  if(req.headers.has('Origin'))return fail(403);
-  const ip=req.headers.get('CF-Connecting-IP')||'unknown';
-  if(!(await env.LIMIT.limit({key:ip})).success)return fail(429);
-  if(req.method==='GET' && u.pathname==='/api/qr'){
-    const id=u.searchParams.get('id');
-    if(!idPattern.test(id) || !await run(env,"SELECT 1 FROM connections WHERE trx=? AND state='pending'",id).first())return fail(404);
-    const png=await provider(env,'/'+id+'/qr.png');
-    if(!png.headers.get('content-type')?.startsWith('image/png'))return fail(502);
-    return new Response(png.body,{headers:{...headers,'Content-Type':'image/png'}});
-  }
-  const create=u.pathname==='/api/donate';
-  if(req.method!=='POST'||(!create&&u.pathname!=='/api/status'))return fail(404);
-  if(!req.headers.get('content-type')?.startsWith('application/json') || Number(req.headers.get('content-length')||'999')>256)return fail();
-  const data=await req.json().catch(()=>null);
-  const account=data?.account;
-  if(!Number.isSafeInteger(account)||account<=0||Object.keys(data).length!==1)return fail();
-  const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('imo-rf:'+account));
-  const key=Array.from(new Uint8Array(digest),n=>n.toString(16).padStart(2,'0')).join('');
-  const reply=(status,extra={})=>Response.json({account,price,status,...extra},{headers});
-  const now=Math.floor(Date.now()/1000);
-  const row=await run(env,'SELECT * FROM connections WHERE account=?',key).first();
-  if(row?.state==='paid')return reply('paid');
-  if(row?.state==='pending'){
-    const pending=()=>reply('pending',{amount:row.amount,trx_id:row.trx});
-    if(now-row.touched<3)return pending();
-    const t=await (await provider(env,'/'+row.trx)).json();
-    if(!valid(t,row.nonce,row))return fail(502);
-    if(t.status==='paid'){
-      const result=await run(env,"UPDATE connections SET state='paid', touched=? WHERE account=? AND trx=?",now,key,row.trx).run();
-      return result.meta.changes===1 ? reply('paid') : fail(409);
+const token=()=>crypto.randomUUID().replaceAll('-','')
+const digest=async s=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s))),v=>v.toString(16).padStart(2,'0')).join('')
+const fail=(status=403)=>new Response(null,{status})
+const cleanup=(env,now)=>env.DB.prepare("DELETE FROM pairs WHERE expires<=?").bind(now).run()
+export default {
+ async scheduled(_,env){await cleanup(env,Date.now())},
+ async fetch(req,env){
+    const path=new URL(req.url).pathname
+    if(req.method!=='POST'||!['/v2/send','/v2/pair','/v2/receive'].includes(path))return fail(404)
+    const key=req.headers.get('cf-connecting-ip')||'local'
+    if(!(await (path==='/v2/pair'?env.CREATE_LIMIT:env.LIMIT).limit({key})).success)return fail(429)
+    const n=Number(req.headers.get('content-length'))
+    if(!Number.isInteger(n)||n<1||n>(path==='/v2/send'?16777216:1024))return fail(413)
+    const stmt=(sql,...args)=>env.DB.prepare(sql).bind(...args)
+    const now=Date.now()
+    if(path==='/v2/send'){
+        const code=req.headers.get('authorization')||''
+        if(!/^Bearer [0-9a-f]{32}$/.test(code))return fail()
+        const sender=await digest(code.slice(7))
+        const valid=await stmt('SELECT 1 FROM pairs WHERE sender=? AND expires>? AND upload IS NULL',sender,now).first()
+        if(!valid)return fail()
+        const b=new Uint8Array(await req.arrayBuffer()), v=new DataView(b.buffer)
+        if(b.length!==n||n<20||v.getUint32(0)!==0x676c5446||v.getUint32(4,true)!==2||v.getUint32(8,true)!==n)return fail(400)
+        const upload=token(), batch=[stmt('UPDATE pairs SET upload=? WHERE sender=? AND upload IS NULL AND expires>?',upload,sender,now)]
+        for(let i=0;i<n;i+=524288){
+            let str=''
+            for(let j=i;j<Math.min(i+524288,n);j+=8192)str+=String.fromCharCode(...b.subarray(j,j+8192))
+            batch.push(stmt('INSERT INTO pieces SELECT sender,upload,?,? FROM pairs WHERE sender=? AND upload=?',i,btoa(str),sender,upload))
+        }
+        const result=await env.DB.batch(batch)
+        return fail(result[0].meta.changes===1?201:409)
     }
-    if(['expired','cancelled'].includes(t.status)){
-      await run(env,"DELETE FROM connections WHERE account=? AND trx=? AND state='pending'",key,row.trx).run();
-      return reply(t.status);
+    const {account,secret}=await req.json().catch(()=>null)||{}
+    if(!Number.isSafeInteger(account)||account<=0||typeof secret!=='string')return fail()
+    const hash=await digest(secret)
+    if(path==='/v2/pair'){
+        const license=await stmt('UPDATE licenses SET account=? WHERE digest=? AND disabled=0 AND (account IS NULL OR account=?) RETURNING digest',account,hash,account).first()
+        if(!license)return fail()
+        await cleanup(env,now)
+        const send=token(),read=token()
+        await stmt('INSERT INTO pairs(sender,reader,account,expires,license) VALUES(?,?,?,?,?)',await digest(send),await digest(read),account,now+900000,hash).run()
+        return Response.json({send,read},{headers:{'cache-control':'no-store'}})
     }
-    if(t.status!=='pending')return fail(502);
-    await run(env,"UPDATE connections SET touched=? WHERE account=? AND trx=? AND state='pending'",now,key,row.trx).run();
-    return pending();
-  }
-  if(row?.state==='creating' && now-row.touched<30)return fail(409);
-  if(!create)return reply('locked');
-  if(!(await env.CREATE_LIMIT.limit({key:ip})).success)return fail(429);
-  const nonce=crypto.randomUUID().replaceAll('-','').slice(0,24);
-  const lock=await run(env,"INSERT INTO connections(account,nonce,state,touched) VALUES(?,?,'creating',?) ON CONFLICT(account) DO UPDATE SET nonce=excluded.nonce,touched=excluded.touched WHERE state='creating' AND touched<=?",key,nonce,now,now-30).run();
-  if(!lock.meta.changes)return fail(409);
-  const t=await (await provider(env,'',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({amount:price,note:note(nonce)})})).json();
-  if(!valid(t,nonce)||t.status!=='pending')return fail(502);
-  const saved=await run(env,"UPDATE connections SET state='pending',trx=?,amount=? WHERE account=? AND nonce=? AND state='creating'",t.trx_id,t.amount,key,nonce).run();
-  if(saved.meta.changes!==1)return fail(409);
-  return reply('pending',{amount:t.amount,trx_id:t.trx_id});
+    const row=await stmt('SELECT sender,upload FROM pairs WHERE reader=? AND account=? AND expires>?',hash,account,now).first()
+    if(!row)return fail()
+    if(!row.upload)return fail(204)
+    const data=await stmt('SELECT data FROM pieces WHERE sender=? AND upload=? ORDER BY n',row.sender,row.upload).all()
+    const stream=new ReadableStream({start(c){
+        for(const part of data.results){
+            const bytes=atob(part.data),buf=new Uint8Array(bytes.length)
+            for(let i=0;i<buf.length;i++)buf[i]=bytes.charCodeAt(i)
+            c.enqueue(buf)
+        }
+        c.close()
+    }})
+    return new Response(stream,{headers:{'content-type':'model/gltf-binary','cache-control':'no-store'}})
+ }
 }
-export default {async fetch(req,env){try{return await handle(req,env)}catch{return fail(502)}}};
-

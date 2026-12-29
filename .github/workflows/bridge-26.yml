@@ -1,0 +1,27 @@
+name: IMO bridge checks
+on:
+  push:
+    branches: [main]
+    paths: ['tools/ruforma-link/**', '.github/workflows/bridge-26.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node --test tools/ruforma-link/test.mjs
+      - name: Verify production rejects an invalid access code and anonymous transfers
+        run: |
+          set -euo pipefail
+          root=https://imo-ruforma-link.imo-ruforma.workers.dev/v2
+          for method in pair receive send; do
+            status=$(curl --max-time 20 -sS -o /dev/null -w '%{http_code}' "$root/$method" -H 'Content-Type: application/json' --data '{"account":1,"secret":"invalid-test"}')
+            echo "$method $status"
+            test "$status" = 403
+          done

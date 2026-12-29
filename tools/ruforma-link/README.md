@@ -1,14 +1,11 @@
-# RuForma in IMO Studio • Build 25
+# IMO × RuForma
 
-Open a place in Edit mode, sign in to Roblox in IMO and choose MCP → RuForma. This is a local file transfer. The two apps can be closed between export and import.
+The server handles password pairing and temporary GLB delivery. Checkout is retired. Only hashes of random passwords are stored. Keep the original codes private.
 
-1. In RuForma choose Download → GLB for animation tracks and embedded textures, or RBXM for Roblox parts and models.
-2. The RuForma tab in IMO uses the signed-in account. When checkout is enabled, access costs Rp10.000 once per Roblox ID. Confirm the recipient and exact total including the unique code in your wallet. Check an existing payment before trying again. The owner exemption matches the Roblox username imnotnathan99, ignoring case, and never the display name.
-3. Choose Import from RuForma and select a GLB, RBXM or RBXMX file up to 40 MiB. Check the selected model in Workspace and clips under AnimSaves. Undo removes the import. Missing animation tracks, rigs and hosted mesh IDs cannot be restored from an export that lacks them.
-4. To publish a Roblox-ready selection, enable Places in MCP and ask the assistant to use upload_selection. Review the account and selected roots before approving. The tool submits a new model with zero expected price. Scripts and temporary local asset references are rejected. Publish local assets and replace the references with their Roblox IDs first.
+1. In IMO Edit mode sign in and open MCP → RuForma. Enter your password to issue a fresh pair. Use the same password on later visits. The first pairing claims the code for the numeric account ID provided by the app. This is a possession-based license. The relay does not independently verify Roblox identities. Do not use account numbers alone for authentication.
+2. Copy the send code into RuForma → IMO → Connect. Never send your license to the AI. Choose Send to IMO or allow a connected AI to call send_to_imo once.
+3. Within 15 minutes, select Receive model in IMO, review the counts and insert into Workspace. One sender can fill the inbox once. Only IMO has the separate read token. Transfers use HTTPS and temporary server storage. They are not end-to-end encrypted. Expired pairs are inaccessible and the scheduled job removes expired records every five minutes.
 
-## Service
+Only send trusted, visible GLB content up to 16 MiB. Local import is available for larger files, native RBXM parts or an offline workflow. A transferred rig is visual geometry and baked tracks, not a Roblox Humanoid. This does not publish to Roblox.
 
-Run node test.mjs with Node 24. Apply schema.sql to a Cloudflare D1 binding named DB. The Worker also uses two rate limits, LIMIT for API traffic and CREATE_LIMIT for new orders. Keep CHECKOUT unset to disable live payments. When approved, use the intended KiPay project transaction endpoint ending in /transactions. No Roblox credentials should be sent to this service.
-
-The Worker stores a hash of the numeric Roblox ID, a random order reference, the payment ID, amount, timestamp and state. The payment provider must confirm a matching production order. The server checks payment, not Roblox login. Anyone with an ID can check that ID’s status or request a payment for it. Access to the import UI is enforced in the official client. This is unsuitable for protecting private cloud data. General file imports remain available.
+Run node --test tools/ruforma-link/test.mjs with Node 24. The Worker requires D1 DB with schema.sql, CREATE_LIMIT and LIMIT rate limit bindings, and a scheduled cleanup trigger. Issue high-entropy codes offline and insert SHA-256 hex digests with unique inventory labels. Do not commit the inventory.
