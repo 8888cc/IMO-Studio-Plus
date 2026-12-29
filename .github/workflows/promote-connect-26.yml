@@ -1,0 +1,45 @@
+name: Publish RuForma Connect for all Build 26 platforms
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/promote-connect-26.yml']
+permissions:
+  contents: write
+jobs:
+  promote:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      GH_REPO: ${{ github.repository }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Verify the existing APKs and publish them alongside desktop
+        run: |
+          set -euo pipefail
+          test "$(gh api "repos/$GH_REPO/releases/latest" --jq .id)" = 501974309
+          for tag in build-26 build-26-android-preview; do
+            gh release view "$tag" --json targetCommitish,isDraft | jq -e '.targetCommitish=="627578c9555b4294bb20ca1135e46fd63b8f4c31" and (.isDraft|not)'
+          done
+          mkdir packages && cd packages
+          gh release download build-26-android-preview -p '*.apk' -p 'Android-SHA256SUMS.txt'
+          echo '45ba152a1b5ddff9a4fc61a2fe1e59dfed744d73a64feb24da589655697021f7  Android-SHA256SUMS.txt' | sha256sum -c -
+          echo 'b219f6eee508148687c38133bf880831b02df6b080f5f9630b0cce90c60ae859  IMO-Studio-arm64-v8a.apk' | sha256sum -c -
+          echo '9c111cf30225684a448b479ecbf33079e159604793d8402d1dd4a561c9ac6a6e  IMO-Studio-armeabi-v7a.apk' | sha256sum -c -
+          echo '05e564d821f550066b31bca1364694d45fa1953dee0e4da5b56b6348aa2ef1fb  IMO-Studio-x86_64.apk' | sha256sum -c -
+          sha256sum -c Android-SHA256SUMS.txt
+          for apk in *.apk; do "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify "$apk"; done
+          gh release upload build-26 *.apk Android-SHA256SUMS.txt
+          cat > android.md <<'NOTES'
+          **Android** · Back up all projects outside the app first. These APKs use temporary signatures. Android may refuse to install over an older copy. Do not erase project data to force an update.
+
+          ARM64 is recommended for recent phones. Use armeabi-v7a for 32-bit ARM devices or x86_64 for Intel/AMD.
+
+          **Mobile Explorer** · Delete selected objects beside Cut.
+
+          **RuForma 1.0.29 or newer** · In Edit mode sign in to IMO, open MCP → RuForma and enter your password. Keep it for future sessions. Copy the temporary pair code to RuForma → IMO → Connect. Send one model manually or enable Allow AI to send once. Back in IMO choose Receive model and review before inserting. Send only trusted models. The relay holds a temporary GLB up to 16 MiB with a 15-minute access window. Local RBXM import remains available for native parts.
+          NOTES
+          echo '**Windows x64 and Linux x86-64** · Extract the archive before running the installer.' > all.md
+          echo >> all.md
+          cat android.md >> all.md
+          gh release edit build-26-android-preview --prerelease=false --latest=false --title 'IMO Studio Build 26 · RuForma Connect for Android' --notes-file android.md
+          gh release edit build-26 --latest --title 'IMO Studio Build 26 · RuForma Connect' --notes-file all.md
