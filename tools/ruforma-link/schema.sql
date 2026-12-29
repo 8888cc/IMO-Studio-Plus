@@ -1,0 +1,1 @@
+CREATE TABLE IF NOT EXISTS connections (account TEXT PRIMARY KEY, nonce TEXT NOT NULL UNIQUE, trx TEXT UNIQUE, amount INTEGER, state TEXT NOT NULL CHECK(state IN ('creating','pending','paid')), touched INTEGER NOT NULL);
