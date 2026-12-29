@@ -1,0 +1,37 @@
+name: Complete Build 25 desktop preview
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/desktop-preview-25.yml']
+permissions:
+  actions: read
+  contents: write
+jobs:
+  desktop-preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Verify matching desktop archives and attach to the preview
+        run: |
+          set -euo pipefail
+          api="repos/$GH_REPO"
+          source=1f9ac23b850dd6019fb245d3cab84155b0f37302
+          test "$(gh api "$api/actions/runs/52435005428" --jq .head_sha)" = "$source"
+          gh api "$api/releases/tags/build-25" | jq -e --arg source "$source" '.prerelease and .target_commitish==$source'
+          mkdir dist
+          get() {
+            gh api "$api/actions/artifacts/$1/zip" > "$1.zip"
+            echo "$2  $1.zip" | sha256sum -c -
+            unzip -p "$1.zip" "$3" > "dist/$3"
+            test -s "dist/$3"
+          }
+          get 18110950098 bdcdddbda2b70135f3e1acba92d918fa06551c1b646e60890765600076da098a IMO-Studio-Windows-x64.zip
+          get 18109413088 83cb6e591e69a21af3c22c2206a2feb8d9a5d0f1e1b0feb5164c0a515591ffa1 IMO-Studio-Linux-x86_64.tar.gz
+          cd dist
+          unzip -tq IMO-Studio-Windows-x64.zip
+          tar -tzf IMO-Studio-Linux-x86_64.tar.gz > /dev/null
+          sha256sum *.zip *.tar.gz > SHA256SUMS-desktop.txt
+          gh release upload build-25 *.zip *.tar.gz SHA256SUMS-desktop.txt
