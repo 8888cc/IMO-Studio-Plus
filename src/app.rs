@@ -2215,6 +2215,8 @@ impl Editor {
                     self.warn("The place changed; script export canceled.");
                 }
             }
+            #[cfg(not(target_arch="wasm32"))]
+            Purpose::RuForma { account, document } => self.ruforma_file(path, account, document),
             Purpose::InsertModel => self.insert_model_file(path),
             Purpose::SaveSelection { selection, document } => {
                 if self.game.doc.id != document {

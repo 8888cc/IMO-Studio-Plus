@@ -43,6 +43,8 @@ pub mod settings;
 pub mod tools;
 pub mod tree;
 pub mod ui;
+#[cfg(not(target_arch="wasm32"))]
+mod ruforma;
 #[cfg(target_arch = "wasm32")]
 pub mod web_transport;
 #[cfg(any(target_os = "ios", target_os = "android"))]
@@ -339,6 +341,8 @@ pub struct Mcp {
     pub(crate) confirm: VecDeque<(Job, u64, Instant)>,
     pub panel_open: bool,
     pub tab: ui::Tab,
+    #[cfg(not(target_arch="wasm32"))]
+    ruforma: ruforma::Bridge,
     pub output: OutputMirror,
     next_id: u64,
     /// The person allowed every call until the window closes.
@@ -379,6 +383,8 @@ impl Default for Mcp {
             confirm: VecDeque::new(),
             panel_open: false,
             tab: ui::Tab::Settings,
+            #[cfg(not(target_arch="wasm32"))]
+            ruforma: Default::default(),
             output: OutputMirror::default(),
             next_id: 1,
             allow_all: false,
@@ -435,6 +441,7 @@ impl Mcp {
                 self.tab = match v.as_str() {
                     "permissions" => ui::Tab::Permissions,
                     "connect" => ui::Tab::Connect,
+                    "ruforma" => ui::Tab::RuForma,
                     "activity" => ui::Tab::Activity,
                     _ => ui::Tab::Settings,
                 };
@@ -460,6 +467,7 @@ impl Mcp {
                         self.tab = match p {
                             "permissions" => ui::Tab::Permissions,
                             "connect" => ui::Tab::Connect,
+                            "ruforma" => ui::Tab::RuForma,
                             "activity" => ui::Tab::Activity,
                             _ => ui::Tab::Settings,
                         };
@@ -885,6 +893,7 @@ impl crate::app::Editor {
 
     /// Runs a call (allowed, confirmed).
     pub(crate) fn mcp_run(&mut self, ctx: &egui::Context, job: Job, act: u64) {
+        // Uploading the selection is only dispatched by the explicit approval path below.
         let step = self.mcp_call(ctx, &job.tool, &job.args);
         match step {
             Step::Done(r) => self.mcp_finish(job.reply, act, r),
@@ -896,6 +905,15 @@ impl crate::app::Editor {
     pub fn mcp_answer(&mut self, ctx: &egui::Context, act: u64, allow: bool) {
         let Some(i) = self.mcp.confirm.iter().position(|(_, a, _)| *a == act) else { return };
         let (job, act, _) = self.mcp.confirm.remove(i).unwrap();
+        #[cfg(not(target_arch = "wasm32"))]
+        if allow && job.tool == "upload_selection" {
+            match self.mcp_gate(&job).and_then(|_| self.mcp_send_selection(&job.args)) {
+                Ok(Step::Wait(op, limit)) => self.mcp.pending.push(Pending { reply: job.reply, act, op, deadline: Instant::now() + limit }),
+                Ok(Step::Done(r)) => self.mcp_finish(job.reply, act, r),
+                Err(e) => self.mcp_finish(job.reply, act, ToolResult::error(e)),
+            }
+            return;
+        }
         if allow {
             self.mcp_run(ctx, job, act);
         } else {
@@ -937,7 +955,7 @@ impl crate::app::Editor {
                 Confirm::Live => writes && (live_write || def.group == Group::Live),
                 Confirm::Writes => writes,
             };
-        Ok(ask)
+        Ok(ask || def.name == "upload_selection")
     }
 
     /// Keeps this window's entry in the sessions folder current.

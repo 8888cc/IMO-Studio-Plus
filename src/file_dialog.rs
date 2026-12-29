@@ -24,6 +24,8 @@ pub enum Purpose {
     #[cfg(not(target_arch = "wasm32"))]
     SaveScript { document: u64, script: Ref },
     InsertModel,
+    #[cfg(not(target_arch="wasm32"))]
+    RuForma { account:u64, document:u64 },
     /// The selection when the dialog opened.
     SaveSelection { selection: Vec<Ref>, document: u64 },
     ExportBundle { selection: Vec<Ref>, document: u64 },

@@ -46,17 +46,19 @@ pub enum Tab {
     Settings,
     Permissions,
     Connect,
+    RuForma,
     Activity,
 }
 
 impl Tab {
-    pub const ALL: [Tab; 4] = [Tab::Settings, Tab::Permissions, Tab::Connect, Tab::Activity];
+    pub const ALL: [Tab; 5] = [Tab::Settings, Tab::Permissions, Tab::Connect, Tab::RuForma, Tab::Activity];
 
     pub fn label(self) -> &'static str {
         match self {
             Tab::Settings => "General",
             Tab::Permissions => "Permissions",
             Tab::Connect => "Connect",
+            Tab::RuForma => "RuForma",
             Tab::Activity => "Activity",
         }
     }
@@ -66,6 +68,7 @@ impl Tab {
             Tab::Settings => "settings",
             Tab::Permissions => "shield",
             Tab::Connect => "plug",
+            Tab::RuForma => "cube",
             Tab::Activity => "terminal",
         }
     }
@@ -362,6 +365,8 @@ impl Editor {
     /// The Experience-Settings-style MCP dialog plus confirmation modals.
     pub fn mcp_windows(&mut self, ctx: &egui::Context) {
         self.mcp_ensure_init();
+        #[cfg(not(target_arch="wasm32"))]
+        self.ruforma_poll(ctx);
         if self.mcp.panel_open {
             let screen = ctx.content_rect();
             let [ins_l, ins_t, ins_r, ins_b] = crate::android_bridge::safe_insets_for(ctx);
@@ -731,6 +736,12 @@ impl Editor {
             Tab::Settings => self.mcp_settings_ui(ui, narrow),
             Tab::Permissions => self.mcp_permissions_ui(ui, narrow),
             Tab::Connect => self.mcp_connect_ui(ui, touch_sized),
+            Tab::RuForma => {
+                #[cfg(not(target_arch="wasm32"))]
+                self.ruforma_ui(ui);
+                #[cfg(target_arch="wasm32")]
+                ui.label("Open IMO Studio for Android or desktop to connect RuForma.");
+            },
             Tab::Activity => self.mcp_activity_ui(ui, touch_sized),
         }
     }
@@ -1139,7 +1150,7 @@ impl Editor {
                         } else if waiting {
                             ui.add_space(6.0);
                             ui.horizontal(|ui| {
-                                if primary_btn(ui, "Allow", 72.0, touch_sized).clicked() {
+                                if a.tool != "upload_selection" && primary_btn(ui, "Allow", 72.0, touch_sized).clicked() {
                                     answer = Some((a.id, true));
                                 }
                                 if secondary_btn(ui, "Deny", 72.0, touch_sized).clicked() {
@@ -1250,6 +1261,12 @@ impl Editor {
         };
         win.show(ctx, |ui| {
                 ui.label(RichText::new(format!("{client} wants to run {tool}")).size(14.5).strong().color(Color32::WHITE));
+                if tool == "upload_selection" {
+                    let user = self.game.account.names().map(|n|n.0).unwrap_or_default();
+                    let names = self.game.doc.top_level(&self.game.doc.selection).into_iter()
+                        .filter_map(|r| self.game.doc.dom.get_by_ref(r).map(|v|v.name.clone())).collect::<Vec<_>>();
+                    warning_banner(ui,&format!("Upload a new model to @{user} from {} selected roots and all children? {}",names.len(),names.iter().take(4).cloned().collect::<Vec<_>>().join(", ")));
+                }
                 if live {
                     ui.add_space(6.0);
                     warning_banner(ui, "This place is a live Team Create session: this change reaches every collaborator.");
@@ -1275,7 +1292,7 @@ impl Editor {
                     if secondary_btn(ui, "Deny", 72.0, touch_sized).clicked() {
                         answer = Some(0);
                     }
-                    if secondary_btn(ui, "Allow All Session", 126.0, touch_sized).clicked() {
+                    if tool != "upload_selection" && secondary_btn(ui, "Allow All Session", 126.0, touch_sized).clicked() {
                         answer = Some(2);
                     }
                 });
@@ -1283,7 +1300,7 @@ impl Editor {
         match answer {
             Some(2) => {
                 self.mcp.allow_all = true;
-                let ids: Vec<u64> = self.mcp.confirm.iter().map(|(_, id, _)| *id).collect();
+                let ids: Vec<u64> = self.mcp.confirm.iter().filter(|(j,_,_)| j.tool != "upload_selection").map(|(_, id, _)| *id).collect();
                 for id in ids {
                     self.mcp_answer(ctx, id, true);
                 }

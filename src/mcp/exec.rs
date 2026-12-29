@@ -1506,6 +1506,48 @@ impl Editor {
     }
 
     #[cfg(not(target_arch = "wasm32"))]
+    pub(super) fn mcp_send_selection(&mut self, a:&J) -> R<Step> {
+        self.mcp_writable()?;
+        let name = s(a,"display_name").map(str::trim).filter(|n| !n.is_empty() && n.chars().count()<=50 && !n.chars().any(char::is_control)).ok_or("Supply a model name of 1–50 characters")?;
+        let doc = &self.game.doc;
+        let roots = doc.top_level(&doc.selection);
+        if roots.is_empty() { return Err("Select a model in IMO first.".into()); }
+        for &root in &roots {
+            if !doc.exists(root) { return Err("Selection changed.".into()); }
+            for obj in doc.dom.descendants_of(root) {
+                if matches!(obj.class.as_str(),"Script"|"LocalScript"|"ModuleScript"|"LuaSourceContainer") {
+                    return Err("Remove scripts before uploading a model via MCP.".into());
+                }
+                for value in obj.properties.values() {
+                    let uri = match value {
+                        Variant::ContentId(id) => Some(id.as_str()),
+                        Variant::Content(c) => c.as_uri(),
+                        _ => None,
+                    };
+                    if uri.is_some_and(|v| v.starts_with("rbxtemp://") || v.starts_with("file:")) {
+                        return Err("This selection uses local assets. Publish those meshes or textures first and set their Roblox IDs.".into());
+                    }
+                }
+            }
+        }
+        let data=doc.encode(&roots,false)?;
+        let mut item=crate::asset_manager::api::classify_import_bytes("Selection.rbxm",data).ok_or("Model format unavailable")?;
+        item.display_name=name.to_string();
+        let (session,user_id)=self.game.account.shared_client()
+            .and_then(|c| c.lock().ok().and_then(|g|g.as_ref().map(|c|(c.session.downloader(),c.user_id()))))
+            .ok_or("Sign in to Roblox in IMO Studio first")?;
+        if self.game.account.user_id()!=Some(user_id) || std::env::var_os("RUSTUDIO_NO_SESSION").is_some() {
+            return Err("Check the signed-in account first.".into());
+        }
+        let meta=UploadMeta {display_name:name.into(),description:String::new(),asset_type:item.asset_type,kind:item.kind,group_id:None,user_id,updated:false};
+        let (tx,rx)=std::sync::mpsc::channel();
+        std::thread::Builder::new().name("imo-selection-upload".into()).spawn(move||{
+            let _=tx.send(crate::asset_manager::api::upload_import_item_ex(&session,&item,None,None,Some(0),false));
+        }).map_err(|e|e.to_string())?;
+        Ok(Step::Wait(Op::Upload{rx,meta},Duration::from_secs(180)))
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
     fn mcp_upload_asset(&mut self, a: &J) -> R<Step> {
         let file = path_arg(a, "file")?;
         if !file.is_file() {
