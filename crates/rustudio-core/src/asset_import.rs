@@ -730,6 +730,9 @@ fn import_roblox_mesh_dom(stem: &str, bytes: &[u8]) -> Result<WeakDom, String> {
 /// Roblox standard conversion: 1 stud = 0.28 m (matches `GltfExporter`).
 const GLTF_STUDS_PER_METER: f32 = 1.0 / 0.28;
 
+#[path = "gltf_rig.rs"]
+mod gltf_rig;
+
 fn import_gltf_dom(stem: &str, bytes: &[u8], src: SiblingSource<'_>) -> Result<WeakDom, String> {
     let (json, bin_chunk): (serde_json::Value, Option<&[u8]>) = if bytes.starts_with(b"glTF") {
         parse_glb(bytes)?
@@ -860,6 +863,7 @@ fn import_gltf_dom(stem: &str, bytes: &[u8], src: SiblingSource<'_>) -> Result<W
         (r_uri, m_uri)
     };
 
+    let rig = gltf_rig::Rig::new(&json, &nodes)?;
     // Determine root nodes from the default scene (or all unreferenced nodes).
     let scene_roots: Vec<usize> = if let Some(scenes) = json.get("scenes").and_then(|v| v.as_array()) {
         let idx = json.get("scene").and_then(|v| v.as_u64()).unwrap_or(0) as usize;
@@ -870,7 +874,13 @@ fn import_gltf_dom(stem: &str, bytes: &[u8], src: SiblingSource<'_>) -> Result<W
             .map(|arr| arr.iter().filter_map(|v| v.as_u64().map(|x| x as usize)).collect())
             .unwrap_or_default()
     } else {
-        (0..nodes.len()).collect()
+        let mut roots = vec![true; nodes.len()];
+        for node in &nodes {
+            for child in node["children"].as_array().into_iter().flatten() {
+                if let Some(i) = child.as_u64() { roots[i as usize] = false; }
+            }
+        }
+        (0..nodes.len()).filter(|&i| roots[i]).collect()
     };
 
     struct PrimOut {
@@ -947,7 +957,12 @@ fn import_gltf_dom(stem: &str, bytes: &[u8], src: SiblingSource<'_>) -> Result<W
                         if indices.len() < 3 {
                             continue;
                         }
-                        let flip_winding = world.determinant() < 0.0;
+                        let binding = rig.bind(&json, node_idx, attrs, &buffers, raw_pos.len())?;
+                        let mut skin = (!binding.is_empty()).then(fbx::MeshSkin::default);
+                        let point = |idx: usize, v: Vec3| {
+                            binding.get(idx).map(|b| b.0).unwrap_or(world).transform_point3(v)
+                        };
+                        let flip_winding = binding.first().map(|b| b.0).unwrap_or(world).determinant() < 0.0;
                         let mut positions = Vec::with_capacity(indices.len());
                         let mut normals = Vec::with_capacity(indices.len());
                         let mut uvs = Vec::with_capacity(indices.len());
@@ -962,12 +977,18 @@ fn import_gltf_dom(stem: &str, bytes: &[u8], src: SiblingSource<'_>) -> Result<W
                             else {
                                 continue;
                             };
-                            let pa = world.transform_point3(a);
-                            let pb = world.transform_point3(b);
-                            let pc = world.transform_point3(c);
+                            let pa = point(tri[0], a);
+                            let pb = point(tri[1], b);
+                            let pc = point(tri[2], c);
                             let flat = (pb - pa).cross(pc - pa).normalize_or_zero();
                             for (idx, p) in [(tri[0], pa), (tri[1], pb), (tri[2], pc)] {
                                 positions.push(p);
+                                let normal_mat = if let Some(s) = &mut skin {
+                                    let (matrix, ids, weights) = binding[idx];
+                                    s.corner_bones.push(ids);
+                                    s.corner_weights.push(weights);
+                                    Mat3::from_mat4(matrix).inverse().transpose()
+                                } else { normal_mat };
                                 let n = raw_nrm
                                     .as_ref()
                                     .and_then(|ns| ns.get(idx).copied())
@@ -1059,9 +1080,9 @@ fn import_gltf_dom(stem: &str, bytes: &[u8], src: SiblingSource<'_>) -> Result<W
                         } else {
                             format!("{mesh_name}_{pi}")
                         };
-                        out_prims.push(PrimOut {
+                        let mut part = PrimOut {
                             name: prim_name,
-                            geom: fbx::Geometry { positions, normals, uvs, skin: None },
+                            geom: fbx::Geometry { positions, normals, uvs, skin },
                             color,
                             // glTF 2.0 OPAQUE (also the default) ignores
                             // baseColorFactor.a, even when it is zero.
@@ -1073,7 +1094,27 @@ fn import_gltf_dom(stem: &str, bytes: &[u8], src: SiblingSource<'_>) -> Result<W
                             metal_tex,
                             emissive_tex,
                             emissive_factor,
-                        });
+                        };
+                        // One mesh per compatible surface, without flattening static scenes.
+                        if part.geom.skin.is_some() {
+                            if let Some(dst) = out_prims.iter_mut().find(|q| {
+                                q.geom.skin.is_some() && q.geom.positions.len() + part.geom.positions.len() <= 60_000
+                                    && q.color == part.color && q.alpha == part.alpha && q.alpha_mode == part.alpha_mode
+                                    && q.base_tex == part.base_tex && q.normal_tex == part.normal_tex
+                                    && q.rough_tex == part.rough_tex && q.metal_tex == part.metal_tex
+                                    && q.emissive_tex == part.emissive_tex && q.emissive_factor == part.emissive_factor
+                            }) {
+                                dst.geom.positions.append(&mut part.geom.positions);
+                                dst.geom.normals.append(&mut part.geom.normals);
+                                dst.geom.uvs.append(&mut part.geom.uvs);
+                                let a = dst.geom.skin.as_mut().unwrap();
+                                let b = part.geom.skin.as_mut().unwrap();
+                                a.corner_bones.append(&mut b.corner_bones);
+                                a.corner_weights.append(&mut b.corner_weights);
+                                continue;
+                            }
+                        }
+                        out_prims.push(part);
                     }
                 }
             }
@@ -1088,7 +1129,7 @@ fn import_gltf_dom(stem: &str, bytes: &[u8], src: SiblingSource<'_>) -> Result<W
         }
     }
 
-    let animations = gltf_parse_animations(&json, &nodes, &buffers, &buffer_views, &accessors, stem);
+    let animations = gltf_parse_animations(&json, &rig.names, &nodes, &buffers, &buffer_views, &accessors, stem);
 
     if out_prims.is_empty() && animations.is_empty() {
         return Err("glTF file contains no triangle meshes or animations".into());
@@ -1103,14 +1144,16 @@ fn import_gltf_dom(stem: &str, bytes: &[u8], src: SiblingSource<'_>) -> Result<W
         return Ok(dom);
     }
 
-    let container = if out_prims.len() > 1 || !animations.is_empty() {
+    let container = if out_prims.len() > 1 || !animations.is_empty() || out_prims[0].geom.skin.is_some() {
         dom.insert(root, InstanceBuilder::new("Model").with_name(stem.to_string()))
     } else {
         root
     };
 
-    for (i, p) in out_prims.into_iter().enumerate() {
-        let mesh_uri = register_uri(&format!("gltf_{i}.mesh"), fbx::mesh_v2(&p.geom));
+    let mut host = None;
+    for (i, mut p) in out_prims.into_iter().enumerate() {
+        if let Some(skin) = &mut p.geom.skin { skin.bones = rig.bones.clone(); }
+        let mesh_uri = register_uri(&format!("gltf_{i}.mesh"), fbx::encode_mesh(&p.geom));
         let (centre, size) = bounds_of(&p.geom.positions);
         let needs_sa = p.normal_tex.is_some()
             || p.rough_tex.is_some()
@@ -1122,6 +1165,19 @@ fn import_gltf_dom(stem: &str, bytes: &[u8], src: SiblingSource<'_>) -> Result<W
             container,
             mesh_part_builder(&p.name, &mesh_uri, direct_tex, centre, size, p.color, 1.0 - p.alpha),
         );
+        if p.geom.skin.is_some() {
+            if let Some(first) = host {
+                dom.insert(part_ref, InstanceBuilder::new("WeldConstraint")
+                    .with_property("Part0", Variant::Ref(first))
+                    .with_property("Part1", Variant::Ref(part_ref))
+                    .with_property("Enabled", Variant::Bool(true)));
+            } else {
+                host = Some(part_ref);
+                rig.attach(&mut dom, part_ref, centre);
+                let controller = dom.insert(container, InstanceBuilder::new("AnimationController"));
+                dom.insert(controller, InstanceBuilder::new("Animator"));
+            }
+        }
         if needs_sa {
             let mut sa = InstanceBuilder::new("SurfaceAppearance")
                 .with_name("SurfaceAppearance")
@@ -1248,6 +1304,7 @@ fn gltf_node_rest_tr(node: &serde_json::Value) -> (Vec3, Quat) {
 
 fn gltf_parse_animations(
     json: &serde_json::Value,
+    names: &[String],
     nodes: &[serde_json::Value],
     buffers: &[Vec<u8>],
     views: &[serde_json::Value],
@@ -1424,12 +1481,7 @@ fn gltf_parse_animations(
             let node = &nodes[ni];
             let (rest_t, rest_r) = gltf_node_rest_tr(node);
             let rest_r_inv = rest_r.inverse();
-            let name = node
-                .get("name")
-                .and_then(|v| v.as_str())
-                .filter(|s| !s.is_empty())
-                .map(str::to_string)
-                .unwrap_or_else(|| format!("Bone_{ni}"));
+            let name = names[ni].clone();
             let parent = node_parent
                 .get(ni)
                 .copied()
@@ -1440,7 +1492,7 @@ fn gltf_parse_animations(
                 let tf = t as f32;
                 let cur_t = t_tracks.get(&ni).map(|tr| sample_vec3(tr, tf)).unwrap_or(rest_t);
                 let cur_r = r_tracks.get(&ni).map(|tr| sample_quat(tr, tf)).unwrap_or(rest_r);
-                let delta_p = (cur_t - rest_t) * GLTF_STUDS_PER_METER;
+                let delta_p = rest_r_inv * (cur_t - rest_t) * GLTF_STUDS_PER_METER;
                 let delta_r = (rest_r_inv * cur_r).normalize();
                 let m3 = glam::DMat3::from_quat(glam::DQuat::from_xyzw(
                     delta_r.x as f64,
@@ -2617,6 +2669,46 @@ mod tests {
         assert_eq!(detect_asset_extension(&png), Some("png"));
         let resolved = resolve_exportable_asset_bytes(&sid, None, false, false).unwrap();
         assert_eq!(resolved, wav);
+    }
+
+    #[test]
+    fn imports_glb_dog_rig() {
+        let mut json = serde_json::json!({
+            "asset":{"version":"2.0"}, "scenes":[{"nodes":[0,2,3]}],
+            "nodes":[{"name":"Body","children":[1]},{"name":"Tail"},{"mesh":0,"skin":0},{"mesh":0,"skin":0}],
+            "meshes":[{"primitives":[{"attributes":{"POSITION":0,"JOINTS_0":1,"WEIGHTS_0":2}}]}],
+            "skins":[{"joints":[1,0]}],
+            "animations":[{"name":"Wag","samplers":[{"input":3,"output":4}],
+                "channels":[{"sampler":0,"target":{"node":1,"path":"rotation"}}]}],
+            "buffers":[{"byteLength":100,"uri":"data:application/octet-stream;base64,AAAAAAAAAAAAAAAAAACAPwAAAAAAAAAAAAAAAAAAgD8AAAAAAAEAAAABAAAAAQAAvkEAAL5BAAC+QQAAAAAAAAAAgD8AAAAAAAAAAAAAAAAAAIA/AAAAAAAAgD8AAAAAAAAAAA=="}],
+            "bufferViews":[{"buffer":0,"byteLength":36},{"buffer":0,"byteOffset":36,"byteLength":12},
+                {"buffer":0,"byteOffset":48,"byteLength":12},{"buffer":0,"byteOffset":60,"byteLength":8},
+                {"buffer":0,"byteOffset":68,"byteLength":32}],
+            "accessors":[{"bufferView":0,"componentType":5126,"count":3,"type":"VEC3"},
+                {"bufferView":1,"componentType":5121,"count":3,"type":"VEC4"},
+                {"bufferView":2,"componentType":5121,"count":3,"type":"VEC4","normalized":true},
+                {"bufferView":3,"componentType":5126,"count":2,"type":"SCALAR"},
+                {"bufferView":4,"componentType":5126,"count":2,"type":"VEC4"}]
+        });
+        for rigid in [false, true] {
+            if rigid {
+                json["nodes"] = serde_json::json!([{"name":"Body","mesh":0,"children":[1]}, {"name":"Tail","mesh":0}]);
+                json["scenes"][0]["nodes"] = serde_json::json!([0]);
+                json["skins"] = serde_json::json!([]);
+                json["meshes"][0]["primitives"][0]["attributes"] = serde_json::json!({"POSITION":0});
+            }
+            let dom = import_local_bytes("Dog.gltf", &serde_json::to_vec(&json).unwrap(), None, TargetKind::Workspace).unwrap();
+            assert_eq!(dom.descendants().filter(|x| x.class == "MeshPart").count(), 1);
+            assert_eq!(dom.descendants().filter(|x| x.class == "Bone").count(), 2);
+            assert!(dom.descendants().any(|x| x.class == "Pose" && x.name == "Tail"));
+            let part = dom.descendants().find(|x| x.class == "MeshPart").unwrap();
+            let uri = doc::content_string(part.properties.get(&"MeshId".into()).cloned()).unwrap();
+            let skin = mesh::parse(&assets::generated(&uri).unwrap()).unwrap().skin.unwrap();
+            assert_eq!(skin.corner_bones.len(), 6);
+            assert_eq!(skin.corner_bones[3][0], 1);
+            if rigid { assert_eq!(skin.corner_bones[0][0], 0); }
+            else { assert!((skin.corner_weights[0][0] - 190.0/255.0).abs() < 0.001); }
+        }
     }
 
     #[test]
