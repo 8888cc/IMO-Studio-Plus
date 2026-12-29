@@ -1,0 +1,69 @@
+name: IMO Studio Build 25 Android preview
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/preview-25.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 16
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Verify three Android artifacts
+        run: |
+          set -euo pipefail
+          test "$(gh api "repos/$GH_REPO/actions/runs/52435005428" --jq .head_sha)" = 1f9ac23b850dd6019fb245d3cab84155b0f37302
+          tools="$ANDROID_HOME/build-tools/35.0.0"
+          mkdir dist
+          verify() {
+            local apk="IMO-Studio-$3.apk"
+            gh api "repos/$GH_REPO/actions/artifacts/$1/zip" > "$1.zip"
+            echo "$2  $1.zip" | sha256sum --check
+            unzip -p "$1.zip" "$apk" > "dist/$apk"
+            "$tools/apksigner" verify --verbose --print-certs "dist/$apk"
+            "$tools/aapt" dump badging "dist/$apk" | grep -E '^(package:|native-code:|launchable-activity:)'
+            unzip -t "dist/$apk" "lib/$3/librustudio_android.so"
+          }
+          verify 18110035684 d884678ed9bad83dec33c7644a20fe523e69298889a05c657e83a0cdcb925993 arm64-v8a
+          verify 18108868477 50b33221632db4c2a92fb9186f22e703d31ab2e9bd6b8a380ee0416f066727ca armeabi-v7a
+          verify 18108547973 53dbf2e9807a2b132d113a3797d89b337701315d2f1a5652c65e1e663231e29e x86_64
+          cd dist && sha256sum *.apk > SHA256SUMS.txt
+      - name: Launch on Android 15
+        env:
+          GH_TOKEN: ''
+        run: |
+          set -euo pipefail
+          sudo chmod 666 /dev/kvm
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
+          sdkmanager "system-images;android-35;google_apis;x86_64" "emulator" >/tmp/sdklog || { tail /tmp/sdklog; exit 1; }
+          export ANDROID_AVD_HOME="$HOME/.android/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          echo no | avdmanager create avd -n test35 -k "system-images;android-35;google_apis;x86_64" --force
+          if ! test -f "$ANDROID_AVD_HOME/test35.ini"; then export ANDROID_AVD_HOME="$(dirname "$(find "$HOME" -name test35.ini -print -quit)")"; fi
+          emulator -avd test35 -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 > /tmp/emulog 2>&1 &
+          pid=$!
+          for i in {1..100}; do
+            if adb shell getprop sys.boot_completed 2>/dev/null | grep -q 1; then break; fi
+            kill -0 "$pid" || break
+            sleep 3
+          done
+          tail /tmp/emulog
+          adb shell input keyevent 82
+          apk=dist/IMO-Studio-x86_64.apk
+          adb install "$apk"
+          pkg=$("$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$apk" | sed -n "s/^package: name='\([^']*\)'.*/\1/p")
+          test -n "$pkg"
+          adb shell monkey -p "$pkg" -c android.intent.category.LAUNCHER 1
+          sleep 14
+          adb logcat -b crash -d | tail -35
+          adb shell pidof "$pkg"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: verified-android
+          path: dist/*
+          if-no-files-found: error
