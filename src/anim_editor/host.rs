@@ -941,6 +941,20 @@ impl AnimationEditorPlugin {
                 self.reset_autosave_tracking();
                 self.load_ref(ctx.doc, anim_ref, ctx.requests);
             }
+            MenuCommand::SaveKeyframes => {
+                if let Some(data) = self.state.animation_data.as_ref() {
+                    match rig::save_keyframe_copy(ctx.doc, &mut self.state.rig_cache, data, now_secs() as u64) {
+                        Ok(name) => {
+                            self.last_clip_list_tree_rev = None;
+                            self.state.toast.show_notice(
+                                format!("Saved on Rig → {name}. Save your place to keep it."),
+                                TOAST_STAMP_SENTINEL,
+                            );
+                        }
+                        Err(e) => {self.state.toast.show_notice(e, TOAST_STAMP_SENTINEL);}
+                    }
+                }
+            }
             MenuCommand::Save => {
                 if let Some(data) = self.state.animation_data.clone() {
                     let name = data.metadata.name.clone();

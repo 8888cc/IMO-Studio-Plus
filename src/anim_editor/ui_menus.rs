@@ -18,6 +18,7 @@ pub enum MenuCommand {
     LoadSaved(Ref),
     Save,
     SaveAs(String),
+    SaveKeyframes,
     CreateNew(String),
     ImportFromRoblox,
     ImportFbx,
@@ -38,6 +39,13 @@ pub fn show_animation_clip_menu(ui: &mut Ui, state: &mut EditorState) -> Option<
     let has_saves =
         !state.rig_cache.anim_saves.is_empty() || !state.rig_cache.legacy_anim_saves.is_empty();
 
+    if ui.add_enabled(state.animation_data.is_some(), egui::Button::new("Save as KeyframeSequence"))
+        .on_hover_text("Create a separate copy in Saved on Rig. Save the place to keep it.")
+        .clicked() {
+        cmd = Some(MenuCommand::SaveKeyframes);
+        ui.close();
+    }
+    ui.separator();
     // 1. Load submenu
     ui.add_enabled_ui(has_saves, |ui| {
         ui.menu_button("Load", |ui| {

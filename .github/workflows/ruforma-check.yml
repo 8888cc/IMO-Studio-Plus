@@ -2,7 +2,7 @@ name: RuForma import tests
 on:
   push:
     branches: [main]
-    paths: ['src/mcp/**', '.github/workflows/ruforma-check.yml']
+    paths: ['src/mcp/**', 'src/anim_editor/**', '.github/workflows/ruforma-check.yml']
 permissions:
   contents: read
 jobs:

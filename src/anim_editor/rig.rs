@@ -2105,3 +2105,22 @@ pub fn migrate_legacy_anim_saves(
 
     refresh_rig_anim_saves(doc, rig);
 }
+
+/// Keep normal Save and autosave pointing at the original, including curve clips.
+pub(crate) fn save_keyframe_copy(
+    doc: &mut Document, rig: &mut RigCache, data: &AnimationData, now: u64,
+) -> Result<String,String> {
+    let copy = serialization::keyframe_copy(data)?;
+    let root = rig.root_ref.filter(|r|doc.exists(*r)).ok_or("Select a rig first.")?;
+    let (folder, _) = ensure_anim_saves_folder(doc, root);
+    let base = data.metadata.name.trim();
+    let base = if base.is_empty() {"Animation"} else {base};
+    let mut name = format!("{base} Keyframes");
+    let mut index = 2;
+    while find_direct_child_by_name(doc,folder,&name).is_some() || name == data.metadata.name {
+        name = format!("{base} Keyframes {index}");
+        index += 1;
+    }
+    save_clip_to_anim_saves_at(doc,rig,&copy,&name,now)?;
+    Ok(name)
+}

@@ -1876,6 +1876,35 @@ mod tests {
     }
 
     #[test]
+    fn ruforma_keyframe_copy_roundtrip() {
+        let mut doc = Document::new_place();
+        let model = make_simple_r15_rig(&mut doc);
+        let mut rig = build_rig_cache(&doc, model);
+        let mut src = AnimationData::new_rig_animation("Walk");
+        assert!(keyframe_copy(&src).is_err());
+        src.metadata.looping=true;
+        let t=src.add_track("Root","UpperTorso",TrackType::CFrame,TrackType::EulerAngles,RotationOrder::XYZ);
+        for tick in [0,2400] {
+            t.add_keyframe(tick,Keyframe::new_pose(KeyframeValue::CFrame(Xform{
+                pos:Vec3::X*(tick as f32/2400.0),rot:Mat3::IDENTITY,
+            })));
+        }
+        src.add_event(1200,"Step","Left");
+        src.promote_to_curves(TrackType::Quaternion,RotationOrder::XYZ);
+        let copy=keyframe_copy(&src).unwrap();
+        assert!(src.is_channel_animation() && !copy.is_channel_animation());
+        let bytes=encode_clip_to_rbxm_bytes(&copy,Some(&rig)).unwrap();
+        let back=import_clip_from_rbxm_bytes(&bytes,"walk.rbxm",30).unwrap();
+        assert!(back.metadata.looping && back.has_keyframes() && !back.is_channel_animation());
+        assert!(back.events.keyframes.contains(&1200));
+        for expected in ["Walk Keyframes","Walk Keyframes 2"] {
+            let saved=crate::anim_editor::rig::save_keyframe_copy(&mut doc,&mut rig,&src,123).unwrap();
+            assert_eq!(saved,expected);
+        }
+        assert_eq!(rig.anim_saves.len(),2);
+    }
+
+    #[test]
     fn rig_validation_and_anim_saves_work() {
         let mut doc = Document::new_place();
         let rig_ref = make_simple_r15_rig(&mut doc);
@@ -1930,4 +1959,47 @@ mod tests {
             .iter()
             .any(|i| i.id == "MultipleFaceControls" && i.severity == ValidationSeverity::Error));
     }
+}
+
+/// Make an independent clip. Preserve pose easing, event tracks and named keys.
+/// Composite curves need sampling because their key times live on subtracks.
+pub(crate) fn keyframe_copy(source: &AnimationData) -> Result<AnimationData, String> {
+    let root = source.instances.get("Root").ok_or("Open an animation first.")?;
+    if !root.tracks.values().any(|t| !t.is_empty()) {
+        return Err("Add a pose key before saving.".into());
+    }
+    let mut copy = source.clone();
+    copy.metadata.guid = crate::anim_editor::model::generate_guid();
+    copy.metadata.is_channel_animation = false;
+    let fps = source.metadata.frame_rate.clamp(1, MAX_FRAMERATE);
+    // Limit temporary memory on phones. Never silently truncate a long clip.
+    let mut remaining = 60000usize;
+    for track in copy.instances.get_mut("Root").unwrap().tracks.values_mut() {
+        if track.is_empty() { continue; }
+        if !matches!(track.track_type, TrackType::CFrame | TrackType::Facs) {
+            return Err("Unsupported track. Save the original clip instead.".into());
+        }
+        if !source.is_channel_animation() && track.components.is_empty() { continue; }
+        let mut ticks = BTreeSet::new();
+        track.collect_ticks(&mut ticks);
+        let first = *ticks.first().ok_or("Missing start key")?;
+        let last = *ticks.last().unwrap();
+        if first < 0 || last > crate::anim_editor::constants::MAX_ANIMATION_LENGTH {
+            return Err("Key outside animation range.".into());
+        }
+        let limit = "Too many baked keys. Shorten the clip or lower its frame rate.";
+        let frames = i64::from(last-first)*i64::from(fps)/i64::from(TICK_FREQUENCY);
+        if frames > remaining as i64 { return Err(limit.into()); }
+        for frame in 0..=frames {
+            ticks.insert(first + ((frame*i64::from(TICK_FREQUENCY)+i64::from(fps)/2)/i64::from(fps)) as Tick);
+        }
+        remaining = remaining.checked_sub(ticks.len()).ok_or(limit)?;
+        let mut baked = Track::new(track.track_type);
+        for tick in ticks {
+            let value = curves::evaluate_track_value(track,tick).ok_or("Could not sample this track.")?;
+            baked.add_keyframe(tick,Keyframe::new_pose(value));
+        }
+        *track = baked;
+    }
+    Ok(copy)
 }
