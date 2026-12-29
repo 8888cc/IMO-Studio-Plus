@@ -1,0 +1,42 @@
+name: Publish IMO Studio Build 25 preview
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/publish-build-25.yml']
+permissions:
+  contents: write
+  actions: read
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Publish verified Build 25 packages
+        run: |
+          set -euo pipefail
+          test "$(gh api "repos/$GH_REPO/actions/runs/52437168052" --jq .conclusion)" = success
+          test "$(gh api "repos/$GH_REPO/actions/runs/52436607571" --jq .conclusion)" = success
+          mkdir dist
+          fetch() {
+            gh api "repos/$GH_REPO/actions/artifacts/$1/zip" > "$1.zip"
+            echo "$2  $1.zip" | sha256sum -c -
+          }
+          fetch 18107639950 5ac6a1f7d54408a8552ec4b67e77d5df4afc4e990a9ca1a72e8cad25c0da8203
+          unzip -j 18107639950.zip '*.apk' SHA256SUMS.txt -d dist
+          (cd dist && sha256sum --check SHA256SUMS.txt)
+          test "$(find dist -name '*.apk' | wc -l)" -eq 3
+          (cd dist && sha256sum *.apk > SHA256SUMS.txt)
+          cat > notes.md <<'NOTES'
+          **Preview for testing.** Open MCP → RuForma in Edit mode. Use a RuForma GLB for embedded textures and animation clips, or RBXM for Roblox parts. Import groups the export under one selected model. This is file transfer, not live sync.
+
+          **Live checkout is off.** The signed-in owner account can test the import. No payment is required for existing general import tools. The new MCP tool `upload_selection` asks for approval before creating a Roblox model. It rejects scripts and local-only resource references.
+
+          **Android** · Pick one APK. Use arm64-v8a on most recent ARM phones, armeabi-v7a for 32-bit ARM, or x86_64 on Intel/AMD devices. Each uses a test signing key. Android may reject installation over an older build. Keep your installed app and back up projects outside the app before testing. Use a separate test device if needed.
+
+          Verified signatures for all three APKs and tested x86_64 launch on Android 15. The signed-in import flow, live payments and real Roblox publishing still need device testing.
+          NOTES
+          gh release create build-25 dist/* --target 1f9ac23b850dd6019fb245d3cab84155b0f37302 --title "IMO Studio Build 25 · RuForma preview" --notes-file notes.md --prerelease --draft
+          gh release edit build-25 --draft=false --prerelease
