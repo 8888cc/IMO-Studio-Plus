@@ -2114,6 +2114,8 @@ pub(crate) fn save_keyframe_copy(
     let root = rig.root_ref.filter(|r|doc.exists(*r)).ok_or("Select a rig first.")?;
     let (folder, _) = ensure_anim_saves_folder(doc, root);
     let base = data.metadata.name.trim();
+    // Curve promotion appends this suffix. The new pose clip has no channels.
+    let base = if data.is_channel_animation() {base.strip_suffix(" [CHANNELS]").unwrap_or(base)} else {base};
     let base = if base.is_empty() {"Animation"} else {base};
     let mut name = format!("{base} Keyframes");
     let mut index = 2;
