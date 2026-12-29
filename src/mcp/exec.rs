@@ -2858,9 +2858,9 @@ mod tests {
             &ctx, None, None, None, crate::app::Harness::test_empty(), false,
         );
         let before = app.ed.game.cam.pos;
-        let Step::Done(r) = app.ed.mcp_call(&ctx, "frame_shot", &json!({"point":[10,5,-20]})) else { panic!() };
+        let crate::mcp::Step::Done(r) = app.ed.mcp_call(&ctx, "frame_shot", &json!({"point":[10,5,-20]})) else { panic!() };
         assert!(r.is_error);
-        let Step::Done(r) = app.ed.mcp_call(&ctx, "observer_view", &json!({"hide":true})) else { panic!() };
+        let crate::mcp::Step::Done(r) = app.ed.mcp_call(&ctx, "observer_view", &json!({"hide":true})) else { panic!() };
         assert!(!r.is_error);
         assert_eq!(app.ed.game.cam.pos, before);
     }
