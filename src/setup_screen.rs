@@ -403,7 +403,7 @@ impl Editor {
             inner_w,
             HeroIcon::Logo,
             "Choose your theme",
-            "IMO Studio · Unofficial RuStudio remake",
+            "Imno Studio",
         );
         ui.add_space(4.0);
 
@@ -710,7 +710,7 @@ impl Editor {
             ui.vertical_centered(|ui| {
                 ui.add_space(2.0);
                 ui.label(
-                    RichText::new("Quick 6-digit code in your browser — no password typed in IMO Studio.")
+                    RichText::new("Quick 6-digit code in your browser — no password typed in Imno Studio.")
                         .size(11.5)
                         .color(theme::text_dim()),
                 );

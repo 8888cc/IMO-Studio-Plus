@@ -446,7 +446,7 @@ pub const FILE: &[M] = &[
     S,
     I("Open Auto Saves", "", "auto_saves"),
     S,
-    I("About IMO Studio", "", "about"),
+    I("About Imno Studio", "", "about"),
     I("Restart rustudio", "", "restart"),
     S,
     I("Exit", "", "exit"),

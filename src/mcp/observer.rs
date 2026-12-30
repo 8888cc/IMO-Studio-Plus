@@ -22,6 +22,7 @@ pub(crate) struct Scan {
 impl Editor {
     pub(crate) fn observe(&mut self, a: &J) -> R<Step> {
         if flag(a,"hide",false) {
+            self.mcp.hide_avatar = true;
             self.mcp.drone = None;
             return Ok(ToolResult::text("Observer hidden").into());
         }
@@ -62,6 +63,7 @@ impl Editor {
         let extent = half.dot(right.abs()).max(half.dot(up.abs())).max(0.01);
         let scale = extent*2.18 / SIDE as f32 / num(a,"zoom").unwrap_or(1.).clamp(0.5,4.) as f32;
         let doc = self.game.scene.doc_id;
+        self.mcp.hide_avatar = false;
         self.mcp.drone = Some((doc,eye,Instant::now()));
         Ok(Step::Wait(Op::Observer(Box::new(Scan {
             doc,own,eye,center,right,up,scale,pixels:Vec::with_capacity(SIDE*SIDE*4),hits:0,

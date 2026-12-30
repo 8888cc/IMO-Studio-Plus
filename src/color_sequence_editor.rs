@@ -41,7 +41,7 @@ const UI_FONT: f32 = 12.0;
 const PANEL_BG: Color32 = Color32::from_rgb(28, 30, 36);
 const BORDER_COLOR: Color32 = Color32::from_rgb(56, 59, 70);
 const DIM_TEXT: Color32 = Color32::from_rgb(138, 142, 154);
-const SELECTED_ACCENT: Color32 = Color32::from_rgb(255, 83, 100);
+const SELECTED_ACCENT: Color32 = Color32::from_rgb(54, 207, 255);
 const PIN_BORDER: Color32 = Color32::from_rgb(190, 194, 206);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

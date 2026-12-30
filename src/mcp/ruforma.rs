@@ -95,6 +95,7 @@ fn prepare(mut dom:WeakDom, title:&str)->Result<(WeakDom,String),String>{
     let root=dom.root_ref();
     let roots=dom.root().children().to_vec();
     if roots.is_empty(){return Err("No objects to import".into());}
+    let mut bones=0;
     let (mut parts,mut meshes,mut clips,mut textures)=(0,0,0,0);
     for o in dom.descendants(){
         match o.class.as_str(){
@@ -105,6 +106,7 @@ fn prepare(mut dom:WeakDom, title:&str)->Result<(WeakDom,String),String>{
                 if o.properties.iter().any(|(k,_)|matches!(k.as_str(),"TextureID"|"TextureId"|"TextureContent")){textures+=1;}
             }
             "KeyframeSequence"|"Animation"|"CurveAnimation"=>clips+=1,
+            "Bone"=>bones+=1,
             "SurfaceAppearance"|"Texture"|"Decal"=>textures+=1,
             _=>{}
         }
@@ -140,7 +142,7 @@ fn prepare(mut dom:WeakDom, title:&str)->Result<(WeakDom,String),String>{
         });
         dom.transfer_within(r,parent);
     }
-    Ok((dom,format!("{parts} parts ({meshes} meshes) · {clips} clips · {textures} texture bindings")))
+    Ok((dom,format!("{parts} parts ({meshes} meshes · {bones} bones) · {clips} clips · {textures} texture bindings")))
 }
 fn children_are_static(dom:&WeakDom,r:rbx_dom_weak::types::Ref)->bool{
     !dom.get_by_ref(r).unwrap().children().iter().any(|id|dom.get_by_ref(*id).is_some_and(|i|matches!(i.class.as_str(),"Motor6D"|"Bone"|"Weld")))
@@ -208,7 +210,7 @@ impl Editor {
                 b.expires=Some(Instant::now()+Duration::from_secs(900));
                 b.next_check=Some(Instant::now()+Duration::from_secs(5));
                 super::ui::copy_text(ctx,b.sender.clone());
-                b.message="Code copied. In RuForma open IMO → Paste IMO code → Send to IMO.".into();
+                b.message="Code copied. In RuForma open Imno → Paste Imno code → Send to Imno.".into();
             }
             Ok(Response::Waiting)=>{
                 b.next_check=Some(Instant::now()+Duration::from_secs(6));
@@ -236,7 +238,7 @@ impl Editor {
     }
     pub(super) fn ruforma_ui(&mut self,ui:&mut egui::Ui){
         let (Some(uid),Some((username,_)))=(self.game.account.user_id(),self.game.account.names()) else{
-            ui.label("Sign in to Roblox in IMO Studio to connect your account.");
+            ui.label("Sign in to Roblox in Imno Studio to connect your account.");
             if ui.button("Open account").clicked(){self.game.account.open=true;self.mcp.panel_open=false;}
             return;
         };
@@ -266,7 +268,7 @@ impl Editor {
         }
         if b.sender.is_empty(){
             ui.label("One code per model · Free · No connection password");
-            if ui.add_enabled(ready,egui::Button::new("Create & copy IMO code")).clicked(){
+            if ui.add_enabled(ready,egui::Button::new("Create & copy Imno code")).clicked(){
                 b.message.clear();
                 b.run(move||exchange("pair",uid,String::new(),doc));
             }
@@ -277,7 +279,7 @@ impl Editor {
             ui.monospace(&b.sender);
             if ui.button("Copy code again").clicked(){
                 super::ui::copy_text(ui.ctx(),b.sender.clone());
-                b.message="Code copied. Paste it in RuForma → IMO.".into();
+                b.message="Code copied. Paste it in RuForma → Imno.".into();
             }
             ui.small("Only share this code with RuForma. Transfers use temporary storage.");
             let auto=b.next_check.is_some_and(|t|Instant::now()>=t) && ui.input(|i|i.focused);
@@ -347,5 +349,18 @@ mod tests{
         let mut dom=WeakDom::new(InstanceBuilder::new("DataModel"));
         dom.insert(dom.root_ref(),InstanceBuilder::new("Script"));
         assert!(prepare(dom,"Bad").is_err());
+    }
+}
+
+#[test]
+#[ignore = "Set RUFORMA_RIG_GLB to a rigged animated RuForma export"]
+fn ruforma_export_in_imno() {
+    let bytes=std::fs::read(std::env::var("RUFORMA_RIG_GLB").unwrap()).unwrap();
+    let scene=import_local_bytes("RuForma.glb",&bytes,None,TargetKind::Workspace).unwrap();
+    let (dom,summary)=prepare(scene,"Dog").unwrap();
+    println!("{summary}");
+    assert_eq!(dom.root().children().len(),1);
+    for class in ["MeshPart","Bone","KeyframeSequence","Keyframe","Pose"]{
+        assert!(dom.descendants().any(|v|v.class==class),"Missing {class}");
     }
 }

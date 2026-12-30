@@ -436,7 +436,7 @@ mod tests {
         ed.show_start_page();
         ed.cloud.open_when_ready = Some((93294940618117, None, false));
         ed.cloud.join = Some(JoinProgress::opening(93294940618117, None, false));
-        assert_eq!(ed.place_caption(""), "Opening Place 93294940618117… - IMO Studio");
+        assert_eq!(ed.place_caption(""), "Opening Place 93294940618117… - Imno Studio");
 
         ed.cancel_join();
         assert!(ed.cloud.open_when_ready.is_none());

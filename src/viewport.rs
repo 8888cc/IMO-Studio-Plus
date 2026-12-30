@@ -2832,25 +2832,7 @@ impl Editor {
             self.game.draw_world(&ctx, &painter, rect, lines, self.harness.run.started, dt);
         }
         if !immersive && !self.clean_view && !self.game.is_playing() {
-            if let Some((doc,eye,since)) = self.mcp.drone {
-                let t = since.elapsed().as_secs_f32();
-                if doc == self.game.scene.doc_id && t < 45.0 {
-                    if let Some(p) = self.game.cam.project(rect,eye) {
-                        let p = p + Vec2::new(0.0, (t*3.0).sin()*2.5);
-                        let red = Color32::from_rgb(255,48,65);
-                        for side in [-1.0,1.0] {
-                            let hub = p + Vec2::new(side*13.0,-6.0);
-                            painter.line_segment([p,hub],Stroke::new(3.0,Color32::BLACK));
-                            painter.line_segment([hub-Vec2::X*6.0,hub+Vec2::X*6.0],Stroke::new(2.0,red));
-                        }
-                        painter.circle_filled(p,9.0,Color32::BLACK);
-                        painter.circle_stroke(p,9.0,Stroke::new(1.5,red));
-                        painter.circle_filled(p,4.0,red);
-                        painter.circle_filled(p-Vec2::splat(1.0),1.5,Color32::WHITE);
-                        painter.text(p+Vec2::Y*12.0,egui::Align2::CENTER_TOP,"AI",egui::FontId::proportional(11.0),red);
-                    }
-                }
-            }
+            self.draw_collaborators(&painter,rect);
         }
         self.hud.viewport_drawn |= self.game.viewport_drawn;
         self.hud.viewport_layer = Some(resp.layer_id);

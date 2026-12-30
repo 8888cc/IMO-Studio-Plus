@@ -21,7 +21,7 @@ use rustudio_engine::{theme, ti};
 use super::rgba_to_color32;
 
 const QUICK_ACCENTS: &[(&str, [u8; 3])] = &[
-    ("IMO Red", [215, 25, 56]),
+    ("Imno Blue", [0, 115, 204]),
     ("Studio Blue", [51, 95, 255]),
     ("Sky", [14, 165, 233]),
     ("Cyan", [6, 182, 212]),

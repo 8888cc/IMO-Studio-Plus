@@ -1519,14 +1519,14 @@ impl Editor {
         if self.start.visible {
             if let Some(j) = self.cloud.join.as_ref().filter(|j| j.error.is_none()) {
                 let target = if j.name.is_empty() { format!("Place {}", j.place) } else { j.name.clone() };
-                return format!("Opening {target}… - IMO Studio");
+                return format!("Opening {target}… - Imno Studio");
             }
             return "Rustudio".into();
         }
         let doc = &self.game.doc;
         let name = if doc.title.is_empty() { "Untitled" } else { &doc.title };
         let dirty = if doc.dirty() { "• " } else { "" };
-        format!("{dirty}{name}{details} - IMO Studio")
+        format!("{dirty}{name}{details} - Imno Studio")
     }
 
     /// The menu bar: Studio's menus in Studio's order.
@@ -2025,7 +2025,7 @@ impl Editor {
         self.ui.debug_report.show(ctx, &self.game.log);
     }
 
-    /// File > About IMO Studio.
+    /// File > About Imno Studio.
     pub fn about_ui(&mut self, ctx: &egui::Context) {
         if !self.ui.about {
             return;
@@ -2033,7 +2033,7 @@ impl Editor {
         let mut open = true;
         let mut close_clicked = ctx.input(|i| i.key_pressed(egui::Key::Escape));
         let win_w = (ctx.content_rect().width() - 24.0).clamp(280.0, 380.0);
-        egui::Window::new("About IMO Studio")
+        egui::Window::new("About Imno Studio")
             .id(egui::Id::new("about_rustudio_modal"))
             .open(&mut open)
             .collapsible(false)
@@ -2058,7 +2058,7 @@ impl Editor {
                     let title_font = egui::FontId::proportional(20.0);
                     let pill_font = egui::FontId::proportional(11.5);
                     let title_w = ui.fonts_mut(|f| {
-                        f.layout_no_wrap("IMO Studio".into(), title_font.clone(), theme::text())
+                        f.layout_no_wrap("Imno Studio".into(), title_font.clone(), theme::text())
                             .size()
                             .x
                     });
@@ -2072,7 +2072,7 @@ impl Editor {
                     ui.horizontal(|ui| {
                         ui.add_space(lead);
                         ui.label(
-                            RichText::new("IMO Studio")
+                            RichText::new("Imno Studio")
                                 .size(20.0)
                                 .strong()
                                 .color(theme::text()),

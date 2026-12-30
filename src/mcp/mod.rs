@@ -29,6 +29,7 @@ mod badges;
 pub mod bridge;
 mod bee;
 mod exec;
+mod presence;
 pub(crate) mod policy;
 #[cfg(not(target_arch = "wasm32"))]
 mod monetization;
@@ -258,7 +259,18 @@ impl Drop for ProfileGuard {
     }
 }
 
+fn review(tool:&str) -> bool {
+    matches!(tool,"upload_selection"|"upload_vfx_asset"|"toolbox_insert")
+}
+fn summary(job:&Job) -> String {
+    if job.tool=="upload_vfx_asset" {
+        let arg=|k:&str| job.args.get(k).and_then(|v|v.as_str()).unwrap_or("");
+        format!("New Roblox asset {:?} • {:?} • {} base64 characters",arg("display_name"),arg("filename"),arg("data_base64").len())
+    } else { serde_json::to_string_pretty(&job.args).unwrap_or_default() }
+}
 pub(crate) enum Op {
+    #[cfg(not(target_arch="wasm32"))]
+    ToolboxSearch(crate::toolbox::api::ListReq,bool),
     Observer(Box<exec::observer::Scan>),
     /// Luau running; `side` None = the edit DataModel.
     /// `done`: the outcome and frames since (prints arrive a frame or two later).
@@ -320,6 +332,8 @@ pub(crate) struct Pending {
 }
 
 pub struct Mcp {
+    presence_anchor: Option<(u64, glam::Vec3)>,
+    hide_avatar: bool,
     pub(crate) drone: Option<(u64, glam::Vec3, rustudio_core::time::Instant)>,
     pub settings: McpSettings,
     /// Where the settings are kept (None: this run doesn't keep them).
@@ -366,6 +380,8 @@ impl Default for Mcp {
     fn default() -> Self {
         Mcp {
             drone: None,
+            presence_anchor: None,
+            hide_avatar:false,
             settings: McpSettings::default(),
             #[cfg(not(target_arch = "wasm32"))]
             settings_file: None,
@@ -738,7 +754,7 @@ impl Mcp {
     fn log_start(&mut self, job: &Job) -> u64 {
         let id = self.next_id;
         self.next_id += 1;
-        let mut args = job.args.to_string();
+        let mut args = if job.tool=="upload_vfx_asset" {summary(job)} else {job.args.to_string()};
         clip_text(&mut args, 300);
         self.activity.push_front(Activity {
             id,
@@ -906,8 +922,12 @@ impl crate::app::Editor {
         let Some(i) = self.mcp.confirm.iter().position(|(_, a, _)| *a == act) else { return };
         let (job, act, _) = self.mcp.confirm.remove(i).unwrap();
         #[cfg(not(target_arch = "wasm32"))]
-        if allow && job.tool == "upload_selection" {
-            match self.mcp_gate(&job).and_then(|_| self.mcp_send_selection(&job.args)) {
+        if allow && review(&job.tool) {
+            match self.mcp_gate(&job).and_then(|_| match job.tool.as_str(){
+                "upload_vfx_asset"=>self.mcp_send_vfx(&job.args),
+                "toolbox_insert"=>self.mcp_insert_asset(&job.args),
+                _=>self.mcp_send_selection(&job.args)
+            }) {
                 Ok(Step::Wait(op, limit)) => self.mcp.pending.push(Pending { reply: job.reply, act, op, deadline: Instant::now() + limit }),
                 Ok(Step::Done(r)) => self.mcp_finish(job.reply, act, r),
                 Err(e) => self.mcp_finish(job.reply, act, ToolResult::error(e)),
@@ -955,7 +975,7 @@ impl crate::app::Editor {
                 Confirm::Live => writes && (live_write || def.group == Group::Live),
                 Confirm::Writes => writes,
             };
-        Ok(ask || def.name == "upload_selection")
+        Ok(ask || review(def.name))
     }
 
     /// Keeps this window's entry in the sessions folder current.

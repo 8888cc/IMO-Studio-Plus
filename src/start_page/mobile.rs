@@ -76,9 +76,9 @@ fn imo_wordmark(ui: &mut egui::Ui, compact: bool) {
     let x = area.left();
     let y = area.center().y;
     ui.painter().text(egui::pos2(x, y - 6.0), egui::Align2::LEFT_CENTER,
-        "IMO Studio", egui::FontId::proportional(if compact { 16.0 } else { 17.0 }), theme::text());
+        "Imno Studio", egui::FontId::proportional(if compact { 16.0 } else { 17.0 }), theme::text());
     ui.painter().text(egui::pos2(x, y + 10.0), egui::Align2::LEFT_CENTER,
-        "RuStudio remake", egui::FontId::proportional(10.5), theme::text_dim());
+        "Create  /  Animate  /  Play", egui::FontId::proportional(10.5), theme::text_dim());
 }
 
 fn accent_tint_bg() -> Color32 {
@@ -650,8 +650,12 @@ impl Editor {
                         } else {
                             match self.start.mobile_tab {
                                 MobileTab::Recent => {
-                                    self.red_home(ui,todo);
+                                    let fold=ui.min_rect().top()+ui.clip_rect().height();
+                                    self.imno_home(ui,todo);
                                     self.mobile_recent_view(ui, compact, todo);
+                                    ui.add_space((fold-ui.cursor().top()).max(0.)+24.);
+                                    ui.separator();
+                                    ui.small("Imno Studio · Unofficial RuStudio remake · GPLv3");
                                 }
                                 MobileTab::Templates => {
                                     if portrait {
@@ -2445,7 +2449,7 @@ mod tests {
 
 // Mobile home keeps the two most frequent actions within thumb reach.
 impl Editor {
-    fn red_home(&mut self,ui:&mut egui::Ui,todo:&mut Vec<Do>) {
+    fn imno_home(&mut self,ui:&mut egui::Ui,todo:&mut Vec<Do>) {
         let width=ui.available_width();
         let wide=width>=540.;
         let short=ui.ctx().content_rect().height()<460.;
@@ -2458,8 +2462,8 @@ impl Editor {
         let x=hero.left()+16.;
         let y=hero.center().y;
         let title=if width<325. {20.} else {25.};
-        p.text(Pos2::new(x,y-12.),Align2::LEFT_CENTER,"IMO Studio",FontId::new(title,egui::FontFamily::Name("bold".into())),Color32::WHITE);
-        p.text(Pos2::new(x,y+14.),Align2::LEFT_CENTER,"RuStudio remake",FontId::proportional(13.),Color32::from_rgb(255,92,106));
+        p.text(Pos2::new(x,y-12.),Align2::LEFT_CENTER,"Imno Studio",FontId::new(title,egui::FontFamily::Name("bold".into())),Color32::WHITE);
+        p.text(Pos2::new(x,y+14.),Align2::LEFT_CENTER,"Create  /  Animate  /  Play",FontId::proportional(13.),Color32::from_rgb(59,207,255));
         if hit.clicked(){self.start.mobile_tab=MobileTab::Templates;}
         ui.add_space(7.);
         let gap=8.;

@@ -727,11 +727,28 @@ impl Editor {
         if touch_sized {
             ui.spacing_mut().interact_size.y = ui.spacing().interact_size.y.max(36.0);
         }
-        // Page title header (matching Experience Settings)
-        ui.label(RichText::new(self.mcp.tab.label()).size(20.0).strong().color(Color32::WHITE));
+        let blue=Color32::from_rgb(66,215,255);
+        let count=self.mcp.clients().len();
+        egui::Frame::new().fill(Color32::from_rgb(6,23,39)).stroke(Stroke::new(1.,Color32::from_rgb(25,109,158)))
+            .corner_radius(10).inner_margin(10).show(ui,|ui|{
+            ui.set_min_width(ui.available_width());
+            ui.horizontal_wrapped(|ui|{
+                let (r,_)=ui.allocate_exact_size(Vec2::splat(38.),egui::Sense::hover());
+                crate::icons::paint_logo(ui.painter(),r);
+                ui.vertical(|ui|{
+                    ui.label(RichText::new(self.mcp.tab.label()).size(18.).strong().color(Color32::WHITE));
+                    ui.label(RichText::new(format!("Imno MCP  •  {count} connected")).size(11.).color(blue));
+                });
+            });
+            if self.mcp.tab == Tab::Settings {
+                ui.horizontal_wrapped(|ui|{
+                    if ui.button("Connect AI").clicked(){self.mcp.tab=Tab::Connect;}
+                    if ui.button("Pair RuForma").clicked(){self.mcp.tab=Tab::RuForma;}
+                    ui.checkbox(&mut self.mcp.hide_avatar, "Hide AI avatars");
+                });
+            }
+        });
         ui.add_space(10.0);
-        section_divider(ui);
-        ui.add_space(12.0);
 
         match self.mcp.tab {
             Tab::Settings => self.mcp_settings_ui(ui, narrow),
@@ -741,7 +758,7 @@ impl Editor {
                 #[cfg(not(target_arch="wasm32"))]
                 self.ruforma_ui(ui);
                 #[cfg(target_arch="wasm32")]
-                ui.label("Open IMO Studio for Android or desktop to connect RuForma.");
+                ui.label("Open Imno Studio for Android or desktop to connect RuForma.");
             },
             Tab::Activity => self.mcp_activity_ui(ui, touch_sized),
         }
@@ -1151,7 +1168,7 @@ impl Editor {
                         } else if waiting {
                             ui.add_space(6.0);
                             ui.horizontal(|ui| {
-                                if a.tool != "upload_selection" && primary_btn(ui, "Allow", 72.0, touch_sized).clicked() {
+                                if !super::review(&a.tool) && primary_btn(ui, "Allow", 72.0, touch_sized).clicked() {
                                     answer = Some((a.id, true));
                                 }
                                 if secondary_btn(ui, "Deny", 72.0, touch_sized).clicked() {
@@ -1227,7 +1244,7 @@ impl Editor {
     fn mcp_confirm_ui(&mut self, ctx: &egui::Context) {
         let Some((job, act, at)) = self.mcp.confirm.front() else { return };
         let (tool, client, act) = (job.tool.clone(), job.client.clone(), *act);
-        let mut args = serde_json::to_string_pretty(&job.args).unwrap_or_default();
+        let mut args = super::summary(job);
         clip_text(&mut args, 4000);
         let left = 120.0 - at.elapsed().as_secs_f32();
         let live = self.live_team_create_ids().is_some();
@@ -1262,6 +1279,15 @@ impl Editor {
         };
         win.show(ctx, |ui| {
                 ui.label(RichText::new(format!("{client} wants to run {tool}")).size(14.5).strong().color(Color32::WHITE));
+                if tool == "upload_vfx_asset" {
+                    let user=self.game.account.names().map(|n|n.0).unwrap_or_default();
+                    warning_banner(ui,&format!("Upload this file to Roblox as @{user}? Only approve files you trust and have rights to use."));
+                }
+                if tool=="toolbox_insert" {
+                    let id=job.args.get("asset_id").and_then(|v|v.as_u64()).unwrap_or_default();
+                    let name=self.toolbox.asset(id).map(|a|a.name.as_str()).unwrap_or("Unknown item");
+                    warning_banner(ui,&format!("Insert {name:?} from Toolbox into this place?"));
+                }
                 if tool == "upload_selection" {
                     let user = self.game.account.names().map(|n|n.0).unwrap_or_default();
                     let names = self.game.doc.top_level(&self.game.doc.selection).into_iter()
@@ -1293,7 +1319,7 @@ impl Editor {
                     if secondary_btn(ui, "Deny", 72.0, touch_sized).clicked() {
                         answer = Some(0);
                     }
-                    if tool != "upload_selection" && secondary_btn(ui, "Allow All Session", 126.0, touch_sized).clicked() {
+                    if !super::review(&tool) && secondary_btn(ui, "Allow All Session", 126.0, touch_sized).clicked() {
                         answer = Some(2);
                     }
                 });
@@ -1301,7 +1327,7 @@ impl Editor {
         match answer {
             Some(2) => {
                 self.mcp.allow_all = true;
-                let ids: Vec<u64> = self.mcp.confirm.iter().filter(|(j,_,_)| j.tool != "upload_selection").map(|(_, id, _)| *id).collect();
+                let ids: Vec<u64> = self.mcp.confirm.iter().filter(|(j,_,_)| !super::review(&j.tool)).map(|(_, id, _)| *id).collect();
                 for id in ids {
                     self.mcp_answer(ctx, id, true);
                 }

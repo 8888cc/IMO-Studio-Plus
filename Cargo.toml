@@ -21,6 +21,7 @@ desktop = []
 web-editor = []
 
 [dependencies]
+base64 = "0.23"
 log = "0.4"
 rustudio-addons = { path = "crates/rustudio-addons" }
 rustudio-core = { path = "crates/rustudio-core" }
