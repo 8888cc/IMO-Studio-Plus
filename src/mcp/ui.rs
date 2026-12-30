@@ -74,7 +74,7 @@ impl Tab {
     }
 }
 
-fn copy_text(ctx: &egui::Context, text: String) {
+pub(super) fn copy_text(ctx: &egui::Context, text: String) {
     #[cfg(target_arch = "wasm32")]
     {
         use wasm_bindgen::{JsCast, JsValue};
@@ -537,7 +537,8 @@ impl Editor {
                 );
             });
 
-            self.mcp.panel_open = open && !want_close;
+            // A tab may close the panel to hand off to the account or upload dialog.
+            self.mcp.panel_open &= open && !want_close;
             if let Some(r) = ctx.memory(|m| m.area_rect(egui::Id::new("mcp_panel"))) {
                 self.ui_rects.insert("mcp.panel", r);
                 if let Some(top_y) = body_top_y {

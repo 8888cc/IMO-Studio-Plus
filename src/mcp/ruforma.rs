@@ -53,6 +53,7 @@ fn online(ctx:&egui::Context) {
 
 enum Response {
     Paired(String,String),
+    Waiting,
     Preview(u64,WeakDom,String),
     Imported(u64, WeakDom, String),
 }
@@ -63,6 +64,8 @@ pub(super) struct Bridge {
     sender:String,
     inbox:String,
     expires:Option<Instant>,
+    next_check:Option<Instant>,
+    imported:Option<(u64,Vec<rbx_dom_weak::types::Ref>)>,
     preview:Option<(u64,WeakDom,String)>,
     message:String,
 }
@@ -73,7 +76,7 @@ fn exchange(endpoint:&str,uid:u64,secret:String,doc:u64)->Result<Response,String
         .config().timeout_global(Some(Duration::from_secs(60))).build()
         .header("Content-Type","application/json").send(body.as_bytes())
         .map_err(|_|"Could not connect. Check the network or create a new pair.")?;
-    if r.status().as_u16()==204 {return Err("Nothing sent yet. Send from RuForma and try again.".into());}
+    if endpoint=="receive" && r.status().as_u16()==204 {return Ok(Response::Waiting);}
     let mut bytes=Vec::new();
     let max=if endpoint=="pair"{2048}else{16<<20};
     r.body_mut().with_config().limit(max).reader().read_to_end(&mut bytes).map_err(|_|"Incomplete response")?;
@@ -92,12 +95,13 @@ fn prepare(mut dom:WeakDom, title:&str)->Result<(WeakDom,String),String>{
     let root=dom.root_ref();
     let roots=dom.root().children().to_vec();
     if roots.is_empty(){return Err("No objects to import".into());}
-    let (mut parts,mut clips,mut textures)=(0,0,0);
+    let (mut parts,mut meshes,mut clips,mut textures)=(0,0,0,0);
     for o in dom.descendants(){
         match o.class.as_str(){
             "Script"|"LocalScript"|"ModuleScript"=>return Err("Remove scripts from this model first.".into()),
             "Part"|"MeshPart"|"WedgePart"|"CornerWedgePart"|"UnionOperation"=>{
                 parts+=1;
+                if o.class=="MeshPart" {meshes+=1;}
                 if o.properties.iter().any(|(k,_)|matches!(k.as_str(),"TextureID"|"TextureId"|"TextureContent")){textures+=1;}
             }
             "KeyframeSequence"|"Animation"|"CurveAnimation"=>clips+=1,
@@ -136,7 +140,7 @@ fn prepare(mut dom:WeakDom, title:&str)->Result<(WeakDom,String),String>{
         });
         dom.transfer_within(r,parent);
     }
-    Ok((dom,format!("{parts} parts · {clips} clips · {textures} texture bindings")))
+    Ok((dom,format!("{parts} parts ({meshes} meshes) · {clips} clips · {textures} texture bindings")))
 }
 fn children_are_static(dom:&WeakDom,r:rbx_dom_weak::types::Ref)->bool{
     !dom.get_by_ref(r).unwrap().children().iter().any(|id|dom.get_by_ref(*id).is_some_and(|i|matches!(i.class.as_str(),"Motor6D"|"Bone"|"Weld")))
@@ -157,6 +161,19 @@ fn read_model(path:PathBuf,document:u64)->Result<Response,String>{
 }
 
 impl Bridge{
+    fn forget(&mut self){
+        self.sender.clear();
+        self.inbox.clear();
+        self.expires=None;
+        self.next_check=None;
+        self.preview=None;
+        self.message.clear();
+    }
+    fn check(&mut self,uid:u64,doc:u64){
+        self.next_check=None;
+        let key=self.inbox.clone();
+        self.run(move||exchange("receive",uid,key,doc));
+    }
     fn run(&mut self,work:impl FnOnce()->Result<Response,String>+Send+'static){
         if self.task.is_some(){return;}
         let (tx,rx)=channel();
@@ -189,7 +206,13 @@ impl Editor {
             Ok(Response::Paired(sender,inbox))=>{
                 b.sender=sender;b.inbox=inbox;
                 b.expires=Some(Instant::now()+Duration::from_secs(900));
-                b.message="Pair code ready. Paste it in RuForma → IMO.".into();
+                b.next_check=Some(Instant::now()+Duration::from_secs(5));
+                super::ui::copy_text(ctx,b.sender.clone());
+                b.message="Code copied. In RuForma open IMO → Paste IMO code → Send to IMO.".into();
+            }
+            Ok(Response::Waiting)=>{
+                b.next_check=Some(Instant::now()+Duration::from_secs(6));
+                b.message="Waiting for RuForma. Keep this tab open when you return.".into();
             }
             Ok(Response::Preview(doc,dom,report))=>{
                 if self.game.doc.id==doc && !self.game.is_playing(){
@@ -203,11 +226,12 @@ impl Editor {
                 let Some(parent)=self.game.doc.workspace() else{self.mcp.ruforma.message="Open a place with a Workspace.".into();return};
                 let roots=self.game.doc.try_paste_dom(dom,parent,"Import from RuForma");
                 if roots.is_empty(){self.mcp.ruforma.message="Could not insert this model.".into();return;}
+                self.mcp.ruforma.imported=Some((doc,roots.clone()));
                 self.select(roots);
                 self.mcp.ruforma.message=report.clone();
                 self.info(format!("Imported from RuForma · {report}"));
             }
-            Err(msg)=>{b.message=msg;}
+            Err(msg)=>{b.next_check=None;b.message=msg;}
         }
     }
     pub(super) fn ruforma_ui(&mut self,ui:&mut egui::Ui){
@@ -216,46 +240,73 @@ impl Editor {
             if ui.button("Open account").clicked(){self.game.account.open=true;self.mcp.panel_open=false;}
             return;
         };
+        let loading=self.place_loading();
         let b=&mut self.mcp.ruforma;
         if b.account!=Some(uid){return;}
         ui.strong(format!("@{username}  /  RuForma Studio"));
 
-        let ready=b.task.is_none() && !self.game.is_playing();
+        let ready=b.task.is_none() && !self.game.is_playing() && !loading;
         let doc=self.game.doc.id;
-        if b.expires.is_some_and(|e|Instant::now()>=e){b.sender.clear();b.inbox.clear();}
+        if b.task.is_none() && b.preview.is_none() && b.expires.is_some_and(|e|Instant::now()>=e){
+            b.forget();
+            b.message="Code expired. Create another to try again.".into();
+        }
+        if let Some((id,roots))=b.imported.as_ref().filter(|_| b.sender.is_empty()) {
+            if *id==doc && roots.iter().any(|r|self.game.doc.exists(*r)) {
+                if ready {
+                    if self.asset_manager.ruforma_upload_ui(ui,&self.game.doc,uid,roots){
+                        self.mcp.panel_open=false;
+                        self.open_local_assets();
+                        return;
+                    }
+                }
+                ui.small("Uploading assigns Roblox asset IDs after you confirm. Inserted meshes work locally without it.");
+                ui.separator();
+            }else{b.imported=None;}
+        }
         if b.sender.is_empty(){
-            ui.label("Free transfers · One private code per model.");
-            if ui.add_enabled(ready,egui::Button::new("Connect RuForma")).clicked(){
+            ui.label("One code per model · Free · No connection password");
+            if ui.add_enabled(ready,egui::Button::new("Create & copy IMO code")).clicked(){
+                b.message.clear();
                 b.run(move||exchange("pair",uid,String::new(),doc));
             }
-        }else{
-            ui.label("Private send code · one model · 15 minutes");
+        }else if b.preview.is_none(){
+            let seconds=b.expires.map_or(0,|e|e.saturating_duration_since(Instant::now()).as_secs());
+            ui.label(format!("Private send code · {}:{:02} left",seconds/60,seconds%60));
+            ui.ctx().request_repaint_after(Duration::from_secs(1));
             ui.monospace(&b.sender);
-            if ui.button("Copy pair code").clicked(){ui.ctx().copy_text(b.sender.clone());}
-            ui.small("RuForma → IMO → paste code → Connect → Send. The relay holds a temporary copy.");
-            if ui.add_enabled(ready&&b.preview.is_none(),egui::Button::new("Receive model")).clicked(){
-                let k=b.inbox.clone();b.run(move||exchange("receive",uid,k,doc));
+            if ui.button("Copy code again").clicked(){
+                super::ui::copy_text(ui.ctx(),b.sender.clone());
+                b.message="Code copied. Paste it in RuForma → IMO.".into();
             }
-            if ready && ui.button("Forget pair code").clicked(){b.sender.clear();b.inbox.clear();b.preview=None;b.message.clear();}
+            ui.small("Only share this code with RuForma. Transfers use temporary storage.");
+            let auto=b.next_check.is_some_and(|t|Instant::now()>=t) && ui.input(|i|i.focused);
+            if ui.add_enabled(ready,egui::Button::new("Check now")).clicked() || (ready && auto){
+                b.check(uid,doc);
+            }
+            if ui.button("Stop waiting").clicked(){
+                b.task=None;
+                b.forget();
+            }
         }
         if let Some((_,_,ref report))=b.preview{
             ui.strong(format!("Incoming model · {report}"));
             if ui.add_enabled(ready,egui::Button::new("Insert into Workspace")).clicked(){
                 if let Some((d,m,r))=b.preview.take(){
-                    b.sender.clear();b.inbox.clear();
+                    b.forget();
                     b.run(move||Ok(Response::Imported(d,m,r)));
                 }
-            }else if ui.button("Discard").clicked(){b.preview=None;b.sender.clear();b.inbox.clear();}
+            }else if ui.button("Discard").clicked(){b.forget();}
         }
         {
             ui.separator();
-            if ui.add_enabled(ready,egui::Button::new("Import from RuForma")).clicked(){
+            if ui.add_enabled(ready && b.sender.is_empty(),egui::Button::new("Import a local GLB or RBXM")).clicked(){
                 let picker=rfd::AsyncFileDialog::new().set_title("RuForma export").add_filter("RuForma", &["glb","rbxm","rbxmx"]);
                 if !self.dialogs.start(crate::file_dialog::Purpose::RuForma{account:uid,document:self.game.doc.id},picker,crate::file_dialog::Kind::PickFile){
                     b.message="Close the other file picker first.".into();
                 }
             }
-            ui.small("MCP • Ask your AI to use upload_selection for a Roblox-ready model. Assets stored only on this device need Roblox IDs before publishing.");
+            ui.small("Send up to 16 MiB, or import a local file up to 40 MiB.");
         }
         if b.task.is_some(){ui.spinner();}
         if !b.message.is_empty(){ui.label(&b.message);}
@@ -269,6 +320,14 @@ mod tests{
     fn ruforma_free_pair(){
         assert_eq!(request_body(2,"pair","unused"),r#"{"account":2}"#);
         assert!(request_body(2,"receive","private").contains("private"));
+    }
+    #[test]
+    fn ruforma_forget_clears_pending_transfer(){
+        let mut b=Bridge{sender:"send".into(),inbox:"read".into(),next_check:Some(Instant::now()),
+            expires:Some(Instant::now()),message:"waiting".into(),..Default::default()};
+        b.forget();
+        assert!(b.sender.is_empty() && b.inbox.is_empty() && b.message.is_empty());
+        assert!(b.expires.is_none() && b.next_check.is_none() && b.preview.is_none());
     }
     #[test]
     fn ruforma_hierarchy(){

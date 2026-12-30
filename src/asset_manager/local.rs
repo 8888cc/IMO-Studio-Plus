@@ -1029,6 +1029,25 @@ impl Local {
         self.anchor = Some(index);
     }
 
+    // Only in-memory mesh and image data used by this import. Never offer
+    // unrelated place assets or filesystem paths supplied in a model.
+    fn ruforma_indices(&self, doc: &Document, roots: &[rbx_dom_weak::types::Ref]) -> Vec<usize> {
+        if !self.stamp.as_ref().is_some_and(|stamp| stamp.matches(doc)) {
+            return Vec::new();
+        }
+        let mut members = HashSet::new();
+        for &root in roots {
+            if doc.exists(root) {
+                members.extend(doc.dom.descendants_of(root).map(|i| i.referent()));
+            }
+        }
+        self.rows.iter().enumerate().filter_map(|(i, row)| {
+            (matches!(row.kind, Ok(Kind::Mesh | Kind::Image))
+                && row.source.starts_with("rbxtemp://rustudio/import/")
+                && row.usages.iter().any(|r| members.contains(r))).then_some(i)
+        }).collect()
+    }
+
     fn review(&mut self, indices: &[usize], account: u64) {
         let Some(stamp) = self.stamp.clone() else { return };
         if self.playing || self.batch.is_some() || account == 0 {
@@ -1058,6 +1077,41 @@ impl Local {
                 packed_meshes: 0,
             });
         }
+    }
+}
+
+impl AssetManager {
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(crate) fn ruforma_upload_ui(
+        &mut self, ui: &mut egui::Ui, doc: &Document, account: u64,
+        roots: &[rbx_dom_weak::types::Ref],
+    ) -> bool {
+        if self.local.batch.is_some() || !self.signed_in || self.user_id != account {
+            ui.small("Finish any current upload and check your Roblox sign-in to upload meshes.");
+            return false;
+        }
+        self.local.refresh_async(doc, false, ui.ctx());
+        if !self.local.stamp.as_ref().is_some_and(|stamp| stamp.matches(doc)) {
+            ui.small("Checking imported meshes and textures…");
+            ui.ctx().request_repaint_after(Duration::from_millis(200));
+            return false;
+        }
+        // Cache the lookup for this scan so a large imported model is not
+        // traversed every frame while the panel is visible.
+        let key = ui.id().with(("ruforma_uploads", doc.id, doc.place_revision, self.local.rows_gen, roots));
+        let found = ui.ctx().data(|data| data.get_temp::<bool>(key)).unwrap_or_else(|| {
+            let found = !self.local.ruforma_indices(doc, roots).is_empty();
+            ui.ctx().data_mut(|data| data.insert_temp(key, found));
+            found
+        });
+        if !found {
+            ui.small("No local meshes or textures left to upload.");
+        } else if ui.button("Review Roblox mesh & texture uploads").clicked() {
+            let indices = self.local.ruforma_indices(doc, roots);
+            self.local.review(&indices, account);
+            return self.local.batch.is_some();
+        }
+        false
     }
 }
 
@@ -2054,6 +2108,37 @@ fn label(row: &LocalAsset) -> &'static str {
 mod tests {
     use super::*;
     use rustudio_core::asset_import::{import_local_bytes, TargetKind};
+
+    #[test]
+    fn ruforma_review_only_stages_imported_mesh_and_texture() {
+        let mut doc = Document::new_place();
+        let mut roots = Vec::new();
+        for (name, data) in [
+            ("Mesh.obj", b"v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n".as_slice()),
+            ("Paint.png", include_bytes!("../../assets/icons/rustudio-32.png")),
+            ("Other.obj", b"v 0 0 0\nv 2 0 0\nv 0 3 0\nf 1 2 3\n"),
+        ] {
+            let dom = import_local_bytes(name, data, None, TargetKind::Workspace).unwrap();
+            let ids = doc.try_paste_dom(dom, doc.default_parent(), "Import");
+            if name != "Other.obj" { roots.extend(ids); }
+        }
+        let mut local = Local::default();
+        local.refresh(&doc, false);
+        assert_eq!(local.rows.len(), 3);
+        assert!(local.ruforma_indices(&Document::new_place(), &roots).is_empty());
+        let indices = local.ruforma_indices(&doc, &roots);
+        local.review(&indices, 12);
+        let batch = local.batch.unwrap();
+        assert!(!batch.confirmed && !batch.started);
+        assert_eq!(batch.items.len(), 2);
+        assert!(batch.items.iter().any(|row| row.kind == Ok(Kind::Image)));
+        let mesh = batch.items.iter().find(|row| row.kind == Ok(Kind::Mesh)).unwrap();
+        assert!(mesh.usages.iter().any(|id| roots.contains(id)));
+        let upload = Upload::prepare(mesh, crate::mesh_export::local_mesh_glb).unwrap();
+        let bytes = upload.request("Mesh", None).bytes;
+        let dom = import_local_bytes("Upload.glb", &bytes, None, TargetKind::Workspace).unwrap();
+        assert_eq!(dom.descendants().filter(|o| o.class == "MeshPart").count(), 1);
+    }
 
     fn fixture() -> (Document, AssetManager) {
         let mut doc = Document::new_place();
