@@ -1,0 +1,63 @@
+name: Keep only the verified release build-30
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/retain-build-30.yml']
+permissions:
+  contents: write
+jobs:
+  retain:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      KEEP: 'build-30'
+      SOURCE: 'a828cf357133e48786ca9564ddb7501a44d021c0'
+    steps:
+      - name: Confirm installer checksums and retire the listed releases and version tags
+        run: |
+          set -euo pipefail
+          api="repos/$GH_REPO"
+          check_release() {
+            gh api "$api/releases/latest" > current.json
+            jq -e --arg tag "$KEEP" --arg src "$SOURCE" '.id==504036058 and .tag_name==$tag and .target_commitish==$src and .draft==false and .prerelease==false' current.json
+            test "$(gh api "$api/commits/$KEEP" --jq .sha)" = "$SOURCE"
+            jq -S '[.assets[] | select(.state=="uploaded") | {name,digest}]|sort_by(.name)' current.json > actual.json
+            jq -S 'sort_by(.name)' expected.json > verified.json
+            cmp verified.json actual.json
+          }
+          cat > expected.json <<'JSON'
+          [{"name": "IMO-Studio-arm64-v8a.apk", "digest": "sha256:08de63f97da2c0ec3486530a8dd9824c962f2c0552e6b10fb564ce4dafee31fb"}, {"name": "IMO-Studio-armeabi-v7a.apk", "digest": "sha256:a7e1a20dc214d6cfa7c7d19edaa6191cb703019110e2bb8135eb5e8158cc80e1"}, {"name": "IMO-Studio-Linux-x86_64.tar.gz", "digest": "sha256:291adbba6a64c1481a63805997dc214afe7d2ae2a4c0ea611b7b30878a182312"}, {"name": "IMO-Studio-Windows-x64.zip", "digest": "sha256:626e751ce339eee5d4ab1cf8c3bbe9584489f60ecdb6f010c6edc4f364f78836"}, {"name": "IMO-Studio-x86_64.apk", "digest": "sha256:54f04aac99810f1d6634aba86c18137dfcccef28a7951ffe72d044d25325bb22"}, {"name": "SHA256SUMS.txt", "digest": "sha256:4295d69ac25e328c34d0f883278ea149346c8321d12e65388e6ba5d39762467d"}]
+          JSON
+          cat > old.txt <<'LIST'
+          build-29 73a42177b103e6444b32b0627a36d5e14fba50ff 503638711
+          build-28 84f9f54abeccc31b02bb50dd330527ef8c27ae5f 502381606
+          build-27 256ef9bf1e154d4b21e137e58fc799f5a356ac25 502349576
+          build-26 627578c9555b4294bb20ca1135e46fd63b8f4c31 501974309
+          build-26-android-preview 627578c9555b4294bb20ca1135e46fd63b8f4c31 501972264
+          build-25 1f9ac23b850dd6019fb245d3cab84155b0f37302 501799066
+          build-24 a966d73332dfb2c97c3bd0e206490ce957751eda 500249164
+          build-23 988fb572000967a2751d52095e980fdab4924bfe 493292539
+          LIST
+          check_release
+          gh api "$api/tags?per_page=100" > tags.json
+          gh api "$api/releases?per_page=100" > releases.json
+          while read -r tag sha id; do
+            test "$tag" != "$KEEP"
+            jq -e --arg tag "$tag" --arg sha "$sha" 'all(.[] | select(.name==$tag); .commit.sha==$sha)' tags.json
+            jq -e --arg tag "$tag" --argjson id "$id" 'all(.[]|select(.tag_name==$tag or .id==$id); .tag_name==$tag and .id==$id and .draft==false)' releases.json
+          done < old.txt
+          while read -r tag sha id; do
+            if [[ "$id" != 0 ]] && jq -e --argjson id "$id" 'any(.id==$id)' releases.json >/dev/null; then
+              echo "Retiring release $tag"
+              gh api --method DELETE "$api/releases/$id"
+            fi
+            if jq -e --arg tag "$tag" 'any(.name==$tag)' tags.json >/dev/null; then
+              test "$(gh api "$api/commits/$tag" --jq .sha)" = "$sha"
+              gh api --method DELETE "$api/git/refs/tags/$tag"
+            fi
+          done < old.txt
+          check_release
+          gh api "$api/releases?per_page=100" | jq -e --arg tag "$KEEP" '[.[]|select(.draft==false)|.tag_name]==[$tag]'
+          gh api "$api/tags?per_page=100" | jq -e --arg tag "$KEEP" 'map(.name)==[$tag]'
