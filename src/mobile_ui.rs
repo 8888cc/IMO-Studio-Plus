@@ -1321,7 +1321,7 @@ fn paint_zone_overlay(p: &egui::Painter, zone: Rect, selected: bool, label: &str
         egui::StrokeKind::Inside,
     );
     if selected {
-        let handle_col = Color32::from_rgb(56, 200, 114);
+        let handle_col = Color32::from_gray(147);
         // 4 independent corner handles
         for c in [
             Pos2::new(zone.min.x, zone.min.y),
@@ -3682,7 +3682,7 @@ impl Editor {
                             let mut zw = cur_z.w * 100.0;
                             let mut zh = cur_z.h * 100.0;
                             ui.horizontal_wrapped(|ui| {
-                                ui.label(RichText::new("Zone").size(11.5).color(Color32::from_rgb(80, 230, 138)));
+                                ui.label(RichText::new("Zone").size(11.5).color(Color32::from_gray(175)));
                                 ui.label(RichText::new("W").size(11.0).color(theme::text_dim()));
                                 let rw = ui.add(egui::DragValue::new(&mut zw).range(2.0..=100.0).speed(0.5).suffix("%").fixed_decimals(1));
                                 ui.label(RichText::new("H").size(11.0).color(theme::text_dim()));
@@ -6754,9 +6754,9 @@ impl Editor {
     fn mobile_action_tint(action: MobileAction, enabled: bool) -> Color32 {
         let base = match action {
             MobileAction::Delete => theme::error(),
-            MobileAction::Negate => Color32::from_rgb(240, 120, 120),
+            MobileAction::Negate => Color32::from_gray(156),
             MobileAction::Union | MobileAction::Intersect | MobileAction::Separate => {
-                Color32::from_rgb(183, 135, 242)
+                Color32::from_gray(162)
             }
             _ => theme::text(),
         };
@@ -7682,7 +7682,7 @@ impl Editor {
                                                 let icon_tint = if open {
                                                     theme::text_on(theme::accent())
                                                 } else if is_solid {
-                                                    let purple = Color32::from_rgb(183, 135, 242);
+                                                    let purple = Color32::from_gray(162);
                                                     if any_ready { purple } else { purple.gamma_multiply(0.45) }
                                                 } else {
                                                     theme::text()
@@ -9458,7 +9458,7 @@ impl Editor {
                             android_bridge::haptic(HapticKind::Tick);
                             self.mobile_ui.show_presets_modal = true;
                         }
-                        if chip(ui, "Share / Import", Color32::from_rgb(76, 86, 175)) {
+                        if chip(ui, "Share / Import", Color32::from_gray(93)) {
                             android_bridge::haptic(HapticKind::Tick);
                             self.mobile_ui.show_share_modal = true;
                             self.mobile_ui.share_status = None;
@@ -9660,7 +9660,7 @@ impl Editor {
                                 let mut zy = cur_z.y * 100.0;
                                 ui.horizontal_wrapped(|ui| {
                                     ui.spacing_mut().item_spacing = Vec2::new(5.0, 4.0);
-                                    ui.label(RichText::new("Zone").size(11.0).color(Color32::from_rgb(80, 230, 138)));
+                                    ui.label(RichText::new("Zone").size(11.0).color(Color32::from_gray(175)));
                                     ui.label(RichText::new("W").size(10.5).color(theme::text_dim()));
                                     let rw = ui.add(egui::DragValue::new(&mut zw).range(2.0..=100.0).speed(0.5).suffix("%").fixed_decimals(0));
                                     ui.label(RichText::new("H").size(10.5).color(theme::text_dim()));
@@ -12873,6 +12873,19 @@ impl Editor {
                                             if menu_tile(ui, col_w, th, "users", "Collaborate") {
                                                 self.cloud.live_collaborators_open = true;
                                                 close = true;
+                                            }
+                                        });
+                                        #[cfg(not(target_arch="wasm32"))]
+                                        ui.horizontal(|ui|{
+                                            ui.spacing_mut().item_spacing.x=gap;
+                                            if menu_tile(ui,col_w,th,"heart","Donate"){
+                                                self.donations.open=true;
+                                                close=true;
+                                            }
+                                            if menu_tile(ui,col_w,th,"link","RuForma"){
+                                                self.mcp.tab=crate::mcp::ui::Tab::RuForma;
+                                                self.mcp.panel_open=true;
+                                                close=true;
                                             }
                                         });
                                     }

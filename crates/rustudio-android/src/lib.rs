@@ -87,11 +87,11 @@ pub fn android_main(app: AndroidApp) {
         Err(error) => {
             log::error!(target: "rustudio::android", "Rustudio Android startup or event loop failed: {error}");
             rustudio_core::android_telemetry::flush_now();
-            let mut body = format!("Imno Studio could not start:\n\n{error}");
+            let mut body = format!("IMO Studio could not start:\n\n{error}");
             if let Some(log_path) = rustudio_core::diagnostics::path() {
                 body.push_str(&format!("\n\nDiagnostic log:\n{}", log_path.display()));
             }
-            rustudio_core::android_ffi::alert("Imno Studio failed to start", &body);
+            rustudio_core::android_ffi::alert("IMO Studio failed to start", &body);
         }
     }
 }

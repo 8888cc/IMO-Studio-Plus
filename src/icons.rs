@@ -20,7 +20,7 @@ const LOGO_PNG: &[u8] = include_bytes!("../assets/icons/rustudio-256.png");
 /// Compact 64x64 December logo variant (~8 KB) used for the corner logo and window icon.
 const CHRISTMAS_LOGO_PNG: &[u8] = include_bytes!("../assets/icons/rustudio-256.png");
 
-/// Keep the original colors of the Imno Studio artwork in the menu.
+/// Keep the original colors of the IMO Studio artwork in the menu.
 pub fn paint_menu_logo(p: &Painter, badge: Rect) {
     paint_logo(p, Rect::from_center_size(badge.center(), Vec2::splat(20.0)));
 }

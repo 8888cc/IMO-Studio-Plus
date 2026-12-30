@@ -18,46 +18,46 @@ use egui::{Color32, CornerRadius, Stroke};
 pub mod defaults {
     use egui::Color32;
 
-    pub const BG: Color32 = Color32::from_rgb(4, 8, 14);
-    pub const PANEL: Color32 = Color32::from_rgb(4, 8, 14);
-    pub const PANEL_ALT: Color32 = Color32::from_rgb(14, 28, 44);
-    pub const PANEL_DARK: Color32 = Color32::from_rgb(7, 13, 21);
+    pub const BG: Color32 = Color32::from_rgb(0, 0, 0);
+    pub const PANEL: Color32 = Color32::from_rgb(9, 9, 9);
+    pub const PANEL_ALT: Color32 = Color32::from_rgb(24, 24, 24);
+    pub const PANEL_DARK: Color32 = Color32::from_rgb(5, 5, 5);
     /// The menu bar.
-    pub const MENU_BAR: Color32 = Color32::from_rgb(3, 7, 12);
+    pub const MENU_BAR: Color32 = Color32::from_rgb(0, 0, 0);
     /// The selected ribbon tab / toggled tool.
-    pub const ACTIVE_TAB: Color32 = Color32::from_rgb(11, 67, 112);
-    pub const DIVIDER: Color32 = Color32::from_rgb(32, 54, 76);
-    pub const TEXT: Color32 = Color32::from_rgb(247, 247, 248);
-    pub const TEXT_DIM: Color32 = Color32::from_rgb(165, 167, 174);
-    pub const ACCENT: Color32 = Color32::from_rgb(0, 115, 204);
-    pub const SELECT: Color32 = Color32::from_rgb(54, 207, 255);
-    pub const SELECT_BG: Color32 = Color32::from_rgb(3, 75, 131);
-    pub const HOVER_BG: Color32 = Color32::from_rgb(14, 28, 44);
+    pub const ACTIVE_TAB: Color32 = Color32::from_rgb(49, 49, 49);
+    pub const DIVIDER: Color32 = Color32::from_rgb(54, 54, 54);
+    pub const TEXT: Color32 = Color32::from_rgb(246, 246, 246);
+    pub const TEXT_DIM: Color32 = Color32::from_rgb(178, 178, 178);
+    pub const ACCENT: Color32 = Color32::from_rgb(72, 72, 72);
+    pub const SELECT: Color32 = Color32::from_rgb(244, 244, 244);
+    pub const SELECT_BG: Color32 = Color32::from_rgb(60, 60, 60);
+    pub const HOVER_BG: Color32 = Color32::from_rgb(36, 36, 36);
     /// 3D hover outline (Studio's "Hover Over Color").
-    pub const HOVER_3D: Color32 = Color32::from_rgb(112, 221, 255);
-    pub const FAINT_BG: Color32 = Color32::from_rgb(30, 31, 37);
+    pub const HOVER_3D: Color32 = Color32::from_rgb(224, 224, 224);
+    pub const FAINT_BG: Color32 = Color32::from_rgb(19, 19, 19);
     /// The Device Simulator (sampled from Studio 0.748's captures): its bar,
     /// the bar's pills (light while their menu is open), the device frame's
     /// black and dark grey bodies, its side buttons and side frame, and the
     /// speaker, camera and home button in older bezels.
-    pub const DEVICE_BAR_BG: Color32 = Color32::from_rgb(19, 18, 21);
-    pub const DEVICE_PILL_BG: Color32 = Color32::from_rgb(40, 42, 47);
-    pub const DEVICE_PILL_OPEN_BG: Color32 = Color32::from_rgb(237, 238, 241);
+    pub const DEVICE_BAR_BG: Color32 = Color32::from_rgb(9, 9, 9);
+    pub const DEVICE_PILL_BG: Color32 = Color32::from_rgb(42, 42, 42);
+    pub const DEVICE_PILL_OPEN_BG: Color32 = Color32::from_rgb(235, 235, 235);
     pub const DEVICE_FRAME_BODY: Color32 = Color32::from_rgb(0, 0, 0);
     pub const DEVICE_FRAME_BODY_GREY: Color32 = Color32::from_rgb(11, 11, 11);
     pub const DEVICE_SIDE_BUTTON: Color32 = Color32::from_rgb(42, 42, 42);
     pub const DEVICE_BEZEL_FEATURE: Color32 = Color32::from_rgb(30, 30, 30);
     /// The size chip in the device dropdown.
-    pub const DEVICE_CHIP_BG: Color32 = Color32::from_rgb(44, 46, 52);
+    pub const DEVICE_CHIP_BG: Color32 = Color32::from_rgb(45, 45, 45);
     /// Floating toast notification defaults (derived from the theme palette).
     pub const TOAST_BG: Color32 = PANEL;
     pub const TOAST_TEXT: Color32 = TEXT;
     pub const TOAST_ACTION: Color32 = SELECT;
     pub const TOAST_BORDER: Color32 = DIVIDER;
-    pub const INFO: Color32 = Color32::from_rgb(115, 210, 255);
-    pub const WARN: Color32 = Color32::from_rgb(240, 200, 90);
-    pub const ERROR: Color32 = Color32::from_rgb(240, 96, 86);
-    pub const SUCCESS: Color32 = Color32::from_rgb(78, 201, 120);
+    pub const INFO: Color32 = Color32::from_rgb(220, 220, 220);
+    pub const WARN: Color32 = Color32::from_rgb(236, 236, 236);
+    pub const ERROR: Color32 = Color32::from_rgb(255, 255, 255);
+    pub const SUCCESS: Color32 = Color32::from_rgb(225, 225, 225);
     pub const SELECTION_TEXT: Color32 = Color32::from_rgb(255, 255, 255);
     /// Text and icons drawn on bright accent-colored fills (accent, select,
     /// warn, error, success); [`text_on`] picks it over white when it reads better.

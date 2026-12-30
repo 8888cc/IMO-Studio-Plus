@@ -21,7 +21,7 @@ use super::{ago, creator, dashed_rect, elide, signed_out, unix_now, Do, Listing,
 
 fn bar_bg() -> Color32 {
     if theme::is_dark() {
-        Color32::from_rgb(23,22,27)
+        Color32::from_gray(23)
     } else {
         theme::panel()
     }
@@ -29,7 +29,7 @@ fn bar_bg() -> Color32 {
 
 fn card_bg() -> Color32 {
     if theme::is_dark() {
-        Color32::from_rgb(23,22,27)
+        Color32::from_gray(23)
     } else {
         theme::panel()
     }
@@ -65,7 +65,7 @@ fn secondary_btn_bg() -> Color32 {
 
 fn chip_bg() -> Color32 {
     if theme::is_dark() {
-        Color32::from_rgb(23,22,27)
+        Color32::from_gray(23)
     } else {
         theme::panel()
     }
@@ -76,9 +76,9 @@ fn imo_wordmark(ui: &mut egui::Ui, compact: bool) {
     let x = area.left();
     let y = area.center().y;
     ui.painter().text(egui::pos2(x, y - 6.0), egui::Align2::LEFT_CENTER,
-        "Imno Studio", egui::FontId::proportional(if compact { 16.0 } else { 17.0 }), theme::text());
+        "IMO Studio", egui::FontId::proportional(if compact { 16.0 } else { 17.0 }), theme::text());
     ui.painter().text(egui::pos2(x, y + 10.0), egui::Align2::LEFT_CENTER,
-        "Create  /  Animate  /  Play", egui::FontId::proportional(10.5), theme::text_dim());
+        if width<292. {"Create  /  Play"}else{"Create  /  Animate  /  Play"}, egui::FontId::proportional(10.5), theme::text_dim());
 }
 
 fn accent_tint_bg() -> Color32 {
@@ -107,9 +107,9 @@ struct MobileCardSize {
 }
 
 fn mobile_grid_metrics(avail_w: f32, compact: bool) -> (usize, MobileCardSize) {
-    let avail = avail_w.max(200.0);
+    let avail = avail_w.max(1.0);
     let gap = if compact { 10.0 } else { 12.0 };
-    let cols = if avail < 260.0 {
+    let cols = if avail < 260.0 + gap {
         1
     } else if avail < 520.0 {
         2
@@ -120,7 +120,7 @@ fn mobile_grid_metrics(avail_w: f32, compact: bool) -> (usize, MobileCardSize) {
     } else {
         5
     };
-    let w = ((avail - gap * (cols as f32 - 1.0)) / cols as f32).floor().max(130.0);
+    let w = ((avail - gap * (cols as f32 - 1.0)) / cols as f32).floor().max(1.0);
     // 1:1 square artwork (full card width × full card width) so Roblox square
     // icons/thumbnails display completely edge-to-edge with zero crop or pillars.
     let thumb_h = w;
@@ -463,7 +463,7 @@ fn section_heading(ui: &mut egui::Ui, title: &str, count: Option<String>, group_
             let tw = ui.painter().layout_no_wrap(n.clone(), font.clone(), theme::text_dim()).size().x;
             let (br, _) = ui.allocate_exact_size(Vec2::new((tw + 14.0).max(24.0), 20.0), Sense::hover());
             let p = ui.painter();
-            p.rect_filled(br, CornerRadius::same(10), if theme::is_dark() { theme::panel_alt() } else { Color32::from_rgb(23,22,27) });
+            p.rect_filled(br, CornerRadius::same(10), if theme::is_dark() { theme::panel_alt() } else { Color32::from_gray(23) });
             p.text(br.center(), Align2::CENTER_CENTER, n, font, theme::text_dim());
         }
     });
@@ -587,7 +587,7 @@ impl Editor {
                         let on=self.start.mobile_tab==tab || (tab==MobileTab::Mine && cloud);
                         let (r,hit)=ui.allocate_exact_size(Vec2::new(w,50.),Sense::click());
                         let p=ui.painter();
-                        let c=if on {Color32::from_rgb(255,84,100)}else{theme::text_dim()};
+                        let c=if on {Color32::from_gray(248)}else{theme::text_dim()};
                         if on {p.rect_filled(Rect::from_center_size(r.center_top()+Vec2::Y,Vec2::new(30.,3.)),1.,c);}
                         ti::paint(p,Rect::from_center_size(r.center()-Vec2::Y*6.,Vec2::splat(20.)),icon,c);
                         p.text(r.center()+Vec2::Y*14.,Align2::CENTER_CENTER,title,FontId::proportional(12.),c);
@@ -604,7 +604,7 @@ impl Editor {
         egui::CentralPanel::default()
             .frame(
                 Frame::new()
-                    .fill(if theme::is_dark(){Color32::from_rgb(13,13,17)}else{theme::bg()})
+                    .fill(if theme::is_dark(){Color32::from_gray(13)}else{theme::bg()})
                     .inner_margin(Margin {
                         left: clamp_i8(body_left),
                         right: clamp_i8(body_right),
@@ -655,7 +655,7 @@ impl Editor {
                                     self.mobile_recent_view(ui, compact, todo);
                                     ui.add_space((fold-ui.cursor().top()).max(0.)+24.);
                                     ui.separator();
-                                    ui.small("Imno Studio · Unofficial RuStudio remake · GPLv3");
+                                    ui.small("IMO Studio · Unofficial RuStudio remake · GPLv3");
                                 }
                                 MobileTab::Templates => {
                                     if portrait {
@@ -2425,6 +2425,12 @@ mod tests {
 
     #[test]
     fn mobile_grid_metrics_scales_square_cards_across_viewports() {
+        for width in [156.,190.,232.,260.,269.,270.,271.,292.,320.,410.,522.,845.,1024.]{
+            for compact in [true,false]{
+                let (n,cs)=mobile_grid_metrics(width,compact);
+                assert!(cs.w*n as f32+cs.gap*(n-1) as f32<=width);
+            }
+        }
         let (cols_360, cs_360) = mobile_grid_metrics(336.0, true);
         assert_eq!(cols_360, 2);
         assert_eq!(cs_360.thumb_h, cs_360.w);
@@ -2451,9 +2457,9 @@ mod tests {
 impl Editor {
     fn imno_home(&mut self,ui:&mut egui::Ui,todo:&mut Vec<Do>) {
         let width=ui.available_width();
-        let wide=width>=540.;
+        let wide=width>=620.;
         let short=ui.ctx().content_rect().height()<460.;
-        let h=if short {76.}else{108.};
+        let h=if short || width<314. {76.}else{108.};
         let (hero,hit)=ui.allocate_exact_size(Vec2::new(width,h),Sense::click());
         let p=ui.painter_at(hero);
         p.rect_filled(hero,10.,Color32::BLACK);
@@ -2461,14 +2467,23 @@ impl Editor {
         crate::icons::paint_logo(&p,logo);
         let x=hero.left()+16.;
         let y=hero.center().y;
-        let title=if width<325. {20.} else {25.};
-        p.text(Pos2::new(x,y-12.),Align2::LEFT_CENTER,"Imno Studio",FontId::new(title,egui::FontFamily::Name("bold".into())),Color32::WHITE);
-        p.text(Pos2::new(x,y+14.),Align2::LEFT_CENTER,"Create  /  Animate  /  Play",FontId::proportional(13.),Color32::from_rgb(59,207,255));
+        let title=if width<260. {16.}else if width<325. {20.} else {25.};
+        p.text(Pos2::new(x,y-12.),Align2::LEFT_CENTER,"IMO Studio",FontId::new(title,egui::FontFamily::Name("bold".into())),Color32::WHITE);
+        p.text(Pos2::new(x,y+14.),Align2::LEFT_CENTER,"Create  /  Animate  /  Play",FontId::proportional(13.),Color32::from_gray(192));
         if hit.clicked(){self.start.mobile_tab=MobileTab::Templates;}
         ui.add_space(7.);
         let gap=8.;
         let bw=if wide {(width-3.*gap)/4.}else{(width-gap)/2.};
-        let size=Vec2::new(bw,48.);
+        let size=Vec2::new(bw,if short {42.}else{48.});
+        if width<246.{
+            let size=Vec2::new(width,44.);
+            if action_button(ui,size,"plus","New place",true).clicked(){todo.push(Do::Template(self.start.default_template()));}
+            if action_button(ui,size,"folder-open","Open file",false).clicked(){todo.push(Do::OpenFile(None));}
+            self.home_extra(ui,size);
+            #[cfg(not(target_arch="wasm32"))]
+            if ui.add_sized(size,egui::Button::new("Donate via QRIS")).clicked(){self.donations.open=true;}
+            return;
+        }
         ui.horizontal(|ui|{
             ui.spacing_mut().item_spacing.x=gap;
             if action_button(ui,size,"plus","New place",true).clicked(){todo.push(Do::Template(self.start.default_template()));}
@@ -2478,6 +2493,19 @@ impl Editor {
         if !wide {
             ui.add_space(3.);
             ui.horizontal(|ui|{ui.spacing_mut().item_spacing.x=gap;self.home_extra(ui,size);});
+        }
+        #[cfg(not(target_arch="wasm32"))]
+        {
+            ui.add_space(3.);
+            ui.horizontal(|ui|{
+                ui.spacing_mut().item_spacing.x=gap;
+                let size=Vec2::new((width-gap)*0.5,42.);
+                if ui.add_sized(size,egui::Button::new("Pair RuForma")).clicked(){
+                    self.mcp.tab=crate::mcp::ui::Tab::RuForma;
+                    self.mcp.panel_open=true;
+                }
+                if ui.add_sized(size,egui::Button::new("Donate")).clicked(){self.donations.open=true;}
+            });
         }
         ui.add_space(12.);
     }

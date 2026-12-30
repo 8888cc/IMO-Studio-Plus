@@ -225,7 +225,7 @@ public class RustudioDocumentsProvider extends DocumentsProvider {
         MatrixCursor.RowBuilder row = result.newRow();
         row.add(Root.COLUMN_ROOT_ID, ROOT_ID);
         row.add(Root.COLUMN_DOCUMENT_ID, ROOT_DOCUMENT_ID);
-        row.add(Root.COLUMN_TITLE, "Imno Studio");
+        row.add(Root.COLUMN_TITLE, "IMO Studio");
         row.add(Root.COLUMN_SUMMARY, "Addons, Plugins, AutoSaves, Logs");
         row.add(Root.COLUMN_MIME_TYPES, "*/*");
         row.add(
@@ -249,7 +249,7 @@ public class RustudioDocumentsProvider extends DocumentsProvider {
             MatrixCursor.RowBuilder row = result.newRow();
             row.add(Document.COLUMN_DOCUMENT_ID, ROOT_DOCUMENT_ID);
             row.add(Document.COLUMN_MIME_TYPE, Document.MIME_TYPE_DIR);
-            row.add(Document.COLUMN_DISPLAY_NAME, "Imno Studio");
+            row.add(Document.COLUMN_DISPLAY_NAME, "IMO Studio");
             row.add(Document.COLUMN_LAST_MODIFIED, System.currentTimeMillis());
             row.add(Document.COLUMN_FLAGS, 0);
             row.add(Document.COLUMN_SIZE, 0L);
@@ -365,7 +365,7 @@ public class RustudioDocumentsProvider extends DocumentsProvider {
         String displayName
     ) throws FileNotFoundException {
         if (ROOT_DOCUMENT_ID.equals(parentDocumentId)) {
-            throw new FileNotFoundException("Cannot create items directly in Imno Studio root");
+            throw new FileNotFoundException("Cannot create items directly in IMO Studio root");
         }
         File parent = resolveFile(parentDocumentId);
         if (!parent.isDirectory()) {
@@ -397,7 +397,7 @@ public class RustudioDocumentsProvider extends DocumentsProvider {
     @Override
     public void deleteDocument(String documentId) throws FileNotFoundException {
         if (ROOT_DOCUMENT_ID.equals(documentId) || findSection(documentId) != null) {
-            throw new FileNotFoundException("Cannot delete top-level Imno Studio folder: " + documentId);
+            throw new FileNotFoundException("Cannot delete top-level IMO Studio folder: " + documentId);
         }
         File target = resolveFile(documentId);
         if (!target.exists()) {
@@ -417,7 +417,7 @@ public class RustudioDocumentsProvider extends DocumentsProvider {
     @Override
     public String renameDocument(String documentId, String displayName) throws FileNotFoundException {
         if (ROOT_DOCUMENT_ID.equals(documentId) || findSection(documentId) != null) {
-            throw new FileNotFoundException("Cannot rename top-level Imno Studio folder: " + documentId);
+            throw new FileNotFoundException("Cannot rename top-level IMO Studio folder: " + documentId);
         }
         String cleanName = sanitizeName(displayName);
         if (cleanName == null) {

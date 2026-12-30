@@ -1951,7 +1951,7 @@ public class RustudioActivity extends NativeActivity {
             try {
                 ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
                 if (cm != null) {
-                    cm.setPrimaryClip(ClipData.newPlainText("Imno Studio", text != null ? text : ""));
+                    cm.setPrimaryClip(ClipData.newPlainText("IMO Studio", text != null ? text : ""));
                 }
             } catch (Exception ignored) {
             }
@@ -2064,7 +2064,7 @@ public class RustudioActivity extends NativeActivity {
         runOnUiThread(() -> {
             try {
                 new AlertDialog.Builder(this)
-                    .setTitle(title != null ? title : "Imno Studio")
+                    .setTitle(title != null ? title : "IMO Studio")
                     .setMessage(body != null ? body : "")
                     .setPositiveButton("OK", null)
                     .show();
@@ -2814,7 +2814,7 @@ public class RustudioActivity extends NativeActivity {
     }
 
     /**
-     * Opens a Imno Studio folder or file in Android's Files app via
+     * Opens a IMO Studio folder or file in Android's Files app via
      * {@link RustudioDocumentsProvider}.
      */
     public String openLocalPath(String pathStr) {
@@ -2866,7 +2866,7 @@ public class RustudioActivity extends NativeActivity {
                         return;
                     } catch (Exception second) {
                         Log.w(TAG, "ACTION_VIEW on DocumentsProvider root failed", second);
-                        result[0] = "ERR:Open the Files app and choose Imno Studio to browse this folder";
+                        result[0] = "ERR:Open the Files app and choose IMO Studio to browse this folder";
                     }
                 } else {
                     Intent viewFile = new Intent(Intent.ACTION_VIEW, docUri);
@@ -2912,7 +2912,7 @@ public class RustudioActivity extends NativeActivity {
             return "";
         }
         ContentResolver resolver = getContentResolver();
-        String relDir = Environment.DIRECTORY_PICTURES + File.separator + "Imno Studio";
+        String relDir = Environment.DIRECTORY_PICTURES + File.separator + "IMO Studio";
         ContentValues values = new ContentValues();
         values.put(MediaStore.Images.Media.DISPLAY_NAME, src.getName());
         values.put(MediaStore.Images.Media.MIME_TYPE, "image/png");
@@ -2940,7 +2940,7 @@ public class RustudioActivity extends NativeActivity {
             ContentValues done = new ContentValues();
             done.put(MediaStore.Images.Media.IS_PENDING, 0);
             resolver.update(itemUri, done, null, null);
-            return "Pictures/Imno Studio/" + src.getName();
+            return "Pictures/IMO Studio/" + src.getName();
         } catch (Exception e) {
             Log.w(TAG, "saveScreenshotToGallery failed", e);
             if (itemUri != null) {

@@ -156,7 +156,7 @@ impl Editor {
                     .ok()
                     .and_then(|g| g.as_ref().map(|c| (c.session.downloader(), c.user_id())))
             })
-            .ok_or("Sign in to Roblox in Imno Studio first")?;
+            .ok_or("Sign in to Roblox in IMO Studio first")?;
         if self.game.account.user_id() != Some(user_id)
             || std::env::var_os("RUSTUDIO_NO_SESSION").is_some()
         {

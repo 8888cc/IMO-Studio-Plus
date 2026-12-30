@@ -370,6 +370,8 @@ pub struct Editor {
     #[cfg(unix)]
     pub control: Option<crate::control::Control>,
     /// The built-in MCP server and its panel (src/mcp).
+    #[cfg(not(target_arch="wasm32"))]
+    pub(crate) donations:crate::donate::Panel,
     pub mcp: crate::mcp::Mcp,
     /// True while iOS or Android is suspended (surface destroyed); CPU-only
     /// background ticks (MCP, Team Create, plugins) still run, GPU work does not.
@@ -923,6 +925,8 @@ impl RustudioApp {
             plugin_bar: Default::default(),
             #[cfg(unix)]
             control: None,
+            #[cfg(not(target_arch="wasm32"))]
+            donations:Default::default(),
             mcp: Default::default(),
             app_suspended: false,
             app_suspended_at: None,
@@ -6462,6 +6466,8 @@ impl RustudioApp {
 
     /// One frame, in eframe's window or offscreen (src/offscreen.rs).
     pub fn frame(&mut self, ui: &mut egui::Ui) {
+        #[cfg(not(target_arch="wasm32"))]
+        self.ed.donations.show(ui.ctx());
         // A display frame ends here and the next begins (the profiler gathers
         // every thread's records at this boundary).
         if !crate::native_loop::NATIVE_FRAMES.load(std::sync::atomic::Ordering::Relaxed) {
@@ -8550,12 +8556,12 @@ mod insert_gui_tests {
         );
         let ed = &mut app.ed;
         ed.new_place();
-        assert_eq!(ed.place_caption(""), "Baseplate - Imno Studio");
+        assert_eq!(ed.place_caption(""), "Baseplate - IMO Studio");
         let ws = ed.game.doc.workspace().unwrap();
         ed.game.doc.insert(ws, InstanceBuilder::new("Part"));
-        assert_eq!(ed.place_caption(""), "• Baseplate - Imno Studio");
+        assert_eq!(ed.place_caption(""), "• Baseplate - IMO Studio");
         ed.game.doc.mark_saved_at(ed.game.doc.place_revision);
-        assert_eq!(ed.place_caption(""), "Baseplate - Imno Studio");
+        assert_eq!(ed.place_caption(""), "Baseplate - IMO Studio");
     }
 
     #[test]

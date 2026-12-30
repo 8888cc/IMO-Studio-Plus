@@ -23,9 +23,9 @@ const SIDEBAR_WIDTH: f32 = 192.0;
 const ENTRY_HEIGHT: f32 = 38.0;
 const FOOTER_HEIGHT: f32 = 52.0;
 const LABEL_COL_WIDTH: f32 = 166.0;
-const STUDIO_BLUE: Color32 = Color32::from_rgb(0, 162, 255);
-const STUDIO_BLUE_HOVER: Color32 = Color32::from_rgb(38, 178, 255);
-const STUDIO_GREEN: Color32 = Color32::from_rgb(52, 199, 89);
+const STUDIO_BLUE: Color32 = Color32::from_gray(124);
+const STUDIO_BLUE_HOVER: Color32 = Color32::from_gray(145);
+const STUDIO_GREEN: Color32 = Color32::from_gray(143);
 
 /// Temp-data key (`Vec<egui::Rect>`) storing non-scrollable MCP dialog chrome
 /// rects (top tab bar / sidebar + bottom footer containing `Copy URL` / `Done`)
@@ -727,9 +727,9 @@ impl Editor {
         if touch_sized {
             ui.spacing_mut().interact_size.y = ui.spacing().interact_size.y.max(36.0);
         }
-        let blue=Color32::from_rgb(66,215,255);
+        let blue=Color32::from_gray(175);
         let count=self.mcp.clients().len();
-        egui::Frame::new().fill(Color32::from_rgb(6,23,39)).stroke(Stroke::new(1.,Color32::from_rgb(25,109,158)))
+        egui::Frame::new().fill(Color32::from_gray(20)).stroke(Stroke::new(1.,Color32::from_gray(89)))
             .corner_radius(10).inner_margin(10).show(ui,|ui|{
             ui.set_min_width(ui.available_width());
             ui.horizontal_wrapped(|ui|{
@@ -737,7 +737,7 @@ impl Editor {
                 crate::icons::paint_logo(ui.painter(),r);
                 ui.vertical(|ui|{
                     ui.label(RichText::new(self.mcp.tab.label()).size(18.).strong().color(Color32::WHITE));
-                    ui.label(RichText::new(format!("Imno MCP  •  {count} connected")).size(11.).color(blue));
+                    ui.label(RichText::new(format!("IMO MCP  •  {count} connected")).size(11.).color(blue));
                 });
             });
             if self.mcp.tab == Tab::Settings {
@@ -758,7 +758,7 @@ impl Editor {
                 #[cfg(not(target_arch="wasm32"))]
                 self.ruforma_ui(ui);
                 #[cfg(target_arch="wasm32")]
-                ui.label("Open Imno Studio for Android or desktop to connect RuForma.");
+                ui.label("Open IMO Studio for Android or desktop to connect RuForma.");
             },
             Tab::Activity => self.mcp_activity_ui(ui, touch_sized),
         }
@@ -1418,9 +1418,9 @@ fn studio_toggle(ui: &mut egui::Ui, on: &mut bool, touch_sized: bool) -> egui::R
     let bg = if *on {
         if resp.hovered() { STUDIO_BLUE_HOVER } else { STUDIO_BLUE }
     } else if resp.hovered() {
-        Color32::from_rgb(76, 80, 92)
+        Color32::from_gray(80)
     } else {
-        Color32::from_rgb(60, 63, 74)
+        Color32::from_gray(63)
     };
     p.rect_filled(rect, radius, bg);
     let knob_x = if *on { rect.max.x - radius } else { rect.min.x + radius };

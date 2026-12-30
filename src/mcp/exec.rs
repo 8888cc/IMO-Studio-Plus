@@ -1516,7 +1516,7 @@ impl Editor {
         let name = s(a,"display_name").map(str::trim).filter(|n| !n.is_empty() && n.chars().count()<=50 && !n.chars().any(char::is_control)).ok_or("Supply a model name of 1–50 characters")?;
         let doc = &self.game.doc;
         let roots = doc.top_level(&doc.selection);
-        if roots.is_empty() { return Err("Select a model in Imno first.".into()); }
+        if roots.is_empty() { return Err("Select a model in IMO first.".into()); }
         for &root in &roots {
             if !doc.exists(root) { return Err("Selection changed.".into()); }
             for obj in doc.dom.descendants_of(root) {
@@ -1540,7 +1540,7 @@ impl Editor {
         item.display_name=name.to_string();
         let (session,user_id)=self.game.account.shared_client()
             .and_then(|c| c.lock().ok().and_then(|g|g.as_ref().map(|c|(c.session.downloader(),c.user_id()))))
-            .ok_or("Sign in to Roblox in Imno Studio first")?;
+            .ok_or("Sign in to Roblox in IMO Studio first")?;
         if self.game.account.user_id()!=Some(user_id) || std::env::var_os("RUSTUDIO_NO_SESSION").is_some() {
             return Err("Check the signed-in account first.".into());
         }

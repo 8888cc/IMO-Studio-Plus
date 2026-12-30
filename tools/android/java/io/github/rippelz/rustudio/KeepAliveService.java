@@ -115,7 +115,7 @@ public class KeepAliveService extends Service {
             "Active Editor Session",
             NotificationManager.IMPORTANCE_LOW
         );
-        ch.setDescription("Keeps Imno Studio alive in the background while you switch apps.");
+        ch.setDescription("Keeps IMO Studio alive in the background while you switch apps.");
         ch.setShowBadge(false);
         ch.setSound(null, null);
         ch.enableVibration(false);
@@ -148,7 +148,7 @@ public class KeepAliveService extends Service {
         if (icon != 0) {
             b.setSmallIcon(icon);
         }
-        b.setContentTitle("Imno Studio session active")
+        b.setContentTitle("IMO Studio session active")
             .setContentText("Keeping your project alive in the background. Tap to return.")
             .setContentIntent(resumePi)
             .setOngoing(true)

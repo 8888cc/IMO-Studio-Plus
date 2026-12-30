@@ -23,6 +23,8 @@ pub mod anim_editor;
 pub mod bee_animate;
 pub mod mobile_ui;
 mod imo_performance;
+#[cfg(not(target_arch="wasm32"))]
+mod donate;
 pub mod virtual_keyboard;
 pub mod virtual_mouse;
 pub mod setup_screen;

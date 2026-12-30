@@ -210,7 +210,7 @@ impl Editor {
                 b.expires=Some(Instant::now()+Duration::from_secs(900));
                 b.next_check=Some(Instant::now()+Duration::from_secs(5));
                 super::ui::copy_text(ctx,b.sender.clone());
-                b.message="Code copied. In RuForma open Imno → Paste Imno code → Send to Imno.".into();
+                b.message="Code copied. In RuForma open IMO → Paste IMO code → Send to IMO.".into();
             }
             Ok(Response::Waiting)=>{
                 b.next_check=Some(Instant::now()+Duration::from_secs(6));
@@ -238,7 +238,7 @@ impl Editor {
     }
     pub(super) fn ruforma_ui(&mut self,ui:&mut egui::Ui){
         let (Some(uid),Some((username,_)))=(self.game.account.user_id(),self.game.account.names()) else{
-            ui.label("Sign in to Roblox in Imno Studio to connect your account.");
+            ui.label("Sign in to Roblox in IMO Studio to connect your account.");
             if ui.button("Open account").clicked(){self.game.account.open=true;self.mcp.panel_open=false;}
             return;
         };
@@ -268,7 +268,7 @@ impl Editor {
         }
         if b.sender.is_empty(){
             ui.label("One code per model · Free · No connection password");
-            if ui.add_enabled(ready,egui::Button::new("Create & copy Imno code")).clicked(){
+            if ui.add_enabled(ready,egui::Button::new("Create & copy IMO code")).clicked(){
                 b.message.clear();
                 b.run(move||exchange("pair",uid,String::new(),doc));
             }
@@ -279,7 +279,7 @@ impl Editor {
             ui.monospace(&b.sender);
             if ui.button("Copy code again").clicked(){
                 super::ui::copy_text(ui.ctx(),b.sender.clone());
-                b.message="Code copied. Paste it in RuForma → Imno.".into();
+                b.message="Code copied. Paste it in RuForma → IMO.".into();
             }
             ui.small("Only share this code with RuForma. Transfers use temporary storage.");
             let auto=b.next_check.is_some_and(|t|Instant::now()>=t) && ui.input(|i|i.focused);

@@ -446,7 +446,9 @@ pub const FILE: &[M] = &[
     S,
     I("Open Auto Saves", "", "auto_saves"),
     S,
-    I("About Imno Studio", "", "about"),
+    #[cfg(not(target_arch="wasm32"))]
+    I("Donate via QRIS", "", "donate_qris"),
+    I("About IMO Studio", "", "about"),
     I("Restart rustudio", "", "restart"),
     S,
     I("Exit", "", "exit"),
