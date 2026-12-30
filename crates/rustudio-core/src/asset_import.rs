@@ -884,6 +884,7 @@ fn import_gltf_dom(stem: &str, bytes: &[u8], src: SiblingSource<'_>) -> Result<W
     };
 
     struct PrimOut {
+        colors: Vec<[u8;4]>,
         name: String,
         geom: fbx::Geometry,
         color: [f32; 3],
@@ -958,6 +959,15 @@ fn import_gltf_dom(stem: &str, bytes: &[u8], src: SiblingSource<'_>) -> Result<W
                             continue;
                         }
                         let binding = rig.bind(&json, node_idx, attrs, &buffers, raw_pos.len())?;
+                        let mut colors = Vec::new();
+                        let vertex_color = attrs.get("COLOR_0").and_then(|v| v.as_u64()).and_then(|a| {
+                            let a = a as usize;
+                            let acc = accessors.get(a)?;
+                            let channels = match acc["type"].as_str()? { "VEC3"=>3, "VEC4"=>4, _=>return None };
+                            let size = match acc["componentType"].as_u64()? {5121=>1,5123=>2,5126=>4,_=>return None};
+                            let (data,n,stride,_) = gltf_accessor_layout(&buffers,&buffer_views,&accessors,a,channels*size)?;
+                            (n == raw_pos.len()).then_some((data,stride,size))
+                        });
                         let mut skin = (!binding.is_empty()).then(fbx::MeshSkin::default);
                         let point = |idx: usize, v: Vec3| {
                             binding.get(idx).map(|b| b.0).unwrap_or(world).transform_point3(v)
@@ -983,6 +993,19 @@ fn import_gltf_dom(stem: &str, bytes: &[u8], src: SiblingSource<'_>) -> Result<W
                             let flat = (pb - pa).cross(pc - pa).normalize_or_zero();
                             for (idx, p) in [(tri[0], pa), (tri[1], pb), (tri[2], pc)] {
                                 positions.push(p);
+                                if let Some((data,stride,size)) = vertex_color {
+                                    let mut rgba = [255u8;4];
+                                    for k in 0..3 {
+                                        let b=&data[idx*stride+k*size..];
+                                        let v=match size {
+                                            1=>b[0] as f32/255.,
+                                            2=>u16::from_le_bytes([b[0],b[1]]) as f32/65535.,
+                                            _=>f32::from_le_bytes(b[..4].try_into().unwrap()),
+                                        };
+                                        rgba[k]=(linear_to_srgb(v)*255.).round() as u8;
+                                    }
+                                    colors.push(rgba);
+                                }
                                 let normal_mat = if let Some(s) = &mut skin {
                                     let (matrix, ids, weights) = binding[idx];
                                     s.corner_bones.push(ids);
@@ -1081,6 +1104,7 @@ fn import_gltf_dom(stem: &str, bytes: &[u8], src: SiblingSource<'_>) -> Result<W
                             format!("{mesh_name}_{pi}")
                         };
                         let mut part = PrimOut {
+                            colors,
                             name: prim_name,
                             geom: fbx::Geometry { positions, normals, uvs, skin },
                             color,
@@ -1098,7 +1122,7 @@ fn import_gltf_dom(stem: &str, bytes: &[u8], src: SiblingSource<'_>) -> Result<W
                         // One mesh per compatible surface, without flattening static scenes.
                         if part.geom.skin.is_some() {
                             if let Some(dst) = out_prims.iter_mut().find(|q| {
-                                q.geom.skin.is_some() && q.geom.positions.len() + part.geom.positions.len() <= 60_000
+                                q.geom.skin.is_some() && q.colors.is_empty()==part.colors.is_empty() && q.geom.positions.len() + part.geom.positions.len() <= 60_000
                                     && q.color == part.color && q.alpha == part.alpha && q.alpha_mode == part.alpha_mode
                                     && q.base_tex == part.base_tex && q.normal_tex == part.normal_tex
                                     && q.rough_tex == part.rough_tex && q.metal_tex == part.metal_tex
@@ -1106,6 +1130,7 @@ fn import_gltf_dom(stem: &str, bytes: &[u8], src: SiblingSource<'_>) -> Result<W
                             }) {
                                 dst.geom.positions.append(&mut part.geom.positions);
                                 dst.geom.normals.append(&mut part.geom.normals);
+                                dst.colors.append(&mut part.colors);
                                 dst.geom.uvs.append(&mut part.geom.uvs);
                                 let a = dst.geom.skin.as_mut().unwrap();
                                 let b = part.geom.skin.as_mut().unwrap();
@@ -1153,7 +1178,7 @@ fn import_gltf_dom(stem: &str, bytes: &[u8], src: SiblingSource<'_>) -> Result<W
     let mut host = None;
     for (i, mut p) in out_prims.into_iter().enumerate() {
         if let Some(skin) = &mut p.geom.skin { skin.bones = rig.bones.clone(); }
-        let mesh_uri = register_uri(&format!("gltf_{i}.mesh"), fbx::encode_mesh(&p.geom));
+        let mesh_uri = register_uri(&format!("gltf_{i}.mesh"), if p.colors.is_empty() {fbx::encode_mesh(&p.geom)} else {fbx::colored_mesh(&p.geom,&p.colors)});
         let (centre, size) = bounds_of(&p.geom.positions);
         let needs_sa = p.normal_tex.is_some()
             || p.rough_tex.is_some()
@@ -2669,6 +2694,24 @@ mod tests {
         assert_eq!(detect_asset_extension(&png), Some("png"));
         let resolved = resolve_exportable_asset_bytes(&sid, None, false, false).unwrap();
         assert_eq!(resolved, wav);
+    }
+
+    #[test]
+    fn imports_glb_vertex_rgb() {
+        let json = serde_json::json!({
+            "asset":{"version":"2.0"},"nodes":[{"mesh":0}],
+            "meshes":[{"primitives":[{"attributes":{"POSITION":0,"COLOR_0":1}}]}],
+            "buffers":[{"byteLength":48,"uri":"data:application/octet-stream;base64,AAAAAAAAAAAAAAAAAACAPwAAAAAAAAAAAAAAAAAAgD8AAAAA/wAA/wD/AP8AAP//"}],
+            "bufferViews":[{"buffer":0,"byteLength":36},{"buffer":0,"byteOffset":36,"byteLength":12}],
+            "accessors":[{"bufferView":0,"componentType":5126,"count":3,"type":"VEC3"},
+                {"bufferView":1,"componentType":5121,"count":3,"type":"VEC4","normalized":true}]
+        });
+        let dom=import_local_bytes("paint.gltf",&serde_json::to_vec(&json).unwrap(),None,TargetKind::Workspace).unwrap();
+        let part=dom.descendants().find(|i|i.class=="MeshPart").unwrap();
+        let uri=doc::content_string(part.properties.get(&"MeshId".into()).cloned()).unwrap();
+        let parsed=mesh::parse(&assets::generated(&uri).unwrap()).unwrap();
+        assert_eq!(parsed.colors.len(),3);
+        assert!(parsed.colors[0].x>0.99 && parsed.colors[0].y<0.01);
     }
 
     #[test]

@@ -4074,9 +4074,9 @@ pub fn union_mesh(doc: &Document, r: Ref) -> Option<MeshAsset> {
         }
     }
 
-    if let Some(mut id) = content_string(doc.prop(r, "AssetId"))
-        .or_else(|| content_string(doc.prop(r, "SolidModelContent")))
-        .or_else(|| content_string(doc.prop(r, "Content")))
+    if let Some(mut id) = ["AssetId", "SolidModelContent", "Content", "MeshContent", "MeshId"]
+        .into_iter().filter_map(|key| content_string(doc.prop(r, key)))
+        .find(|id| !matches!(id.trim(), "" | "0" | "rbxassetid://0"))
     {
         id.push_str(&suffix);
         return Some(MeshAsset {

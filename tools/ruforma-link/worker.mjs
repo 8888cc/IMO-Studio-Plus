@@ -31,16 +31,15 @@ export default {
         return fail(result[0].meta.changes===1?201:409)
     }
     const {account,secret}=await req.json().catch(()=>null)||{}
-    if(!Number.isSafeInteger(account)||account<=0||typeof secret!=='string')return fail()
-    const hash=await digest(secret)
+    if(!Number.isSafeInteger(account)||account<=0)return fail()
     if(path==='/v2/pair'){
-        const license=await stmt('UPDATE licenses SET account=? WHERE digest=? AND disabled=0 AND (account IS NULL OR account=?) RETURNING digest',account,hash,account).first()
-        if(!license)return fail()
         await cleanup(env,now)
         const send=token(),read=token()
-        await stmt('INSERT INTO pairs(sender,reader,account,expires,license) VALUES(?,?,?,?,?)',await digest(send),await digest(read),account,now+900000,hash).run()
+        await stmt('INSERT INTO pairs(sender,reader,account,expires) VALUES(?,?,?,?)',await digest(send),await digest(read),account,now+900000).run()
         return Response.json({send,read},{headers:{'cache-control':'no-store'}})
     }
+    if(typeof secret!=='string'||!/^[0-9a-f]{32}$/.test(secret))return fail()
+    const hash=await digest(secret)
     const row=await stmt('SELECT sender,upload FROM pairs WHERE reader=? AND account=? AND expires>?',hash,account,now).first()
     if(!row)return fail()
     if(!row.upload)return fail(204)

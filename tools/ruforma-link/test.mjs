@@ -1,11 +1,9 @@
 import {DatabaseSync} from 'node:sqlite'
 import {readFileSync} from 'node:fs'
-import {createHash} from 'node:crypto'
 import assert from 'node:assert/strict'
 import worker from './worker.mjs'
 const db=new DatabaseSync(':memory:')
 db.exec(readFileSync(new URL('./schema.sql',import.meta.url),'utf8'))
-db.prepare('INSERT INTO licenses(digest) VALUES(?)').run(createHash('sha256').update('test-only').digest('hex'))
 const limit=()=>({success:true})
 const env={LIMIT:{limit},CREATE_LIMIT:{limit},DB:{prepare(sql){
  const q=db.prepare(sql)
@@ -15,10 +13,10 @@ function post(endpoint,secret,account=12,blob){
  const body=blob||JSON.stringify({account,secret})
  return worker.fetch(new Request('https://example.org/v2/'+endpoint,{method:'POST',headers:{authorization:'Bearer '+secret,'content-length':String(body.length)},body}),env)
 }
-assert.equal((await post('pair','none')).status,403)
-const {read,send}=await (await post('pair','test-only')).json()
-assert.equal((await post('pair','test-only',13)).status,403)
-assert.equal((await post('pair','test-only')).status,200)
+assert.equal((await post('pair',undefined,0)).status,403)
+const {read,send}=await (await post('pair')).json()
+assert.equal((await post('pair',undefined,13)).status,200)
+assert.equal(db.prepare('select count(*) n from licenses').get().n,0)
 assert.equal((await post('receive',read)).status,204)
 const b=Buffer.alloc(1148579,23)
 b.write('glTF');b.writeUInt32LE(2,4);b.writeUInt32LE(b.length,8)
@@ -33,4 +31,4 @@ db.exec('UPDATE pairs SET expires=0')
 assert.equal((await post('receive',read)).status,403)
 await worker.scheduled(null,env)
 assert.equal(db.prepare('select count(*) n from pieces').get().n,0)
-console.log('License, isolation, expiry, malformed header, replay and chunk round-trip passed.')
+console.log('Free pairing, isolation, expiry, malformed header, replay and chunk round-trip passed.')

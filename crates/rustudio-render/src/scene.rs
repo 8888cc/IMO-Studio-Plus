@@ -3080,8 +3080,8 @@ fn part_draw_with_ctx(
     let mut texture_id = sa_texture.and_then(|t| t.0);
     let mut texture_tint = None;
     if class == "MeshPart" && !has_sa_texture {
-        texture_id = content_string(doc.prop(r, "TextureID"))
-            .or_else(|| content_string(doc.prop(r, "TextureContent")));
+        texture_id = ["TextureID", "TextureContent"].into_iter().filter_map(|key| content_string(doc.prop(r, key)))
+            .find(|id| !matches!(id.trim(), "" | "0" | "rbxassetid://0"));
         tex_kind = mesh_kind;
     }
     // A MaterialVariant's ColorMap covers every face, tiled every StudsPerTile,
@@ -3128,8 +3128,8 @@ fn part_draw_with_ctx(
         });
     }
     let mut mesh_asset = if class == "MeshPart" {
-        content_string(doc.prop(r, "MeshId"))
-            .or_else(|| content_string(doc.prop(r, "MeshContent")))
+        ["MeshId", "MeshContent"].into_iter().filter_map(|key| content_string(doc.prop(r, key)))
+            .find(|id| !matches!(id.trim(), "" | "0" | "rbxassetid://0"))
             .map(|id| MeshAsset {
                 id,
                 fit_to_part: true,

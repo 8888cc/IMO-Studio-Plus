@@ -8,7 +8,48 @@ use std::{io::Read, path::PathBuf, sync::mpsc::{channel,Receiver}, time::{Durati
 use rustudio_core::ios_dialog as rfd;
 const API:&str="https://imo-ruforma-link.imo-ruforma.workers.dev";
 
-fn owner(username:&str)->bool {username.eq_ignore_ascii_case("imnotnathan99")}
+fn request_body(uid:u64,endpoint:&str,secret:&str)->String {
+    if endpoint=="pair" {serde_json::json!({"account":uid}).to_string()}
+    else {serde_json::json!({"account":uid,"secret":secret}).to_string()}
+}
+
+// A random, process-local heartbeat. Never send the account or document.
+fn online(ctx:&egui::Context) {
+    use std::sync::{Mutex,OnceLock};
+    static STATE:Mutex<(Option<Instant>,Option<u64>)>=Mutex::new((None,None));
+    static SESSION:OnceLock<String>=OnceLock::new();
+    if !ctx.input(|i|i.focused){return;}
+    let mut status=STATE.lock().unwrap();
+    if status.0.is_none_or(|t|t.elapsed()>=Duration::from_secs(45)){
+        status.0=Some(Instant::now());
+        let wake=ctx.clone();
+        std::thread::spawn(move||{
+            let id=SESSION.get_or_init(||{
+                use std::hash::BuildHasher;
+                let h=std::collections::hash_map::RandomState::new();
+                format!("{:016x}{:016x}",h.hash_one(1u8),h.hash_one(2u8))
+            });
+            let n=ureq::post("https://ruforma-mcp.imo-ruforma.workers.dev/presence")
+                .config().timeout_global(Some(Duration::from_secs(10))).build()
+                .header("X-Session",id.as_str()).send(&[] as &[u8]).ok()
+                .and_then(|mut r|r.body_mut().read_to_string().ok())
+                .and_then(|s|serde_json::from_str::<serde_json::Value>(&s).ok())
+                .and_then(|v|v["active"].as_u64());
+            STATE.lock().unwrap().1=n;
+            wake.request_repaint();
+        });
+    }
+    let count=status.1;
+    let delay=Duration::from_secs(45).saturating_sub(status.0.unwrap().elapsed());
+    drop(status);
+    ctx.request_repaint_after(delay);
+    let [_,_,r,b]=crate::android_bridge::safe_insets_for(ctx);
+    let corner=ctx.content_rect().right_bottom()-egui::vec2(r+10.,b+30.);
+    let rect=egui::Rect::from_min_size(corner-egui::vec2(115.,22.),egui::vec2(115.,22.));
+    let p=ctx.layer_painter(egui::LayerId::new(egui::Order::Middle,egui::Id::new("studio-online")));
+    p.rect_filled(rect,5.,egui::Color32::from_black_alpha(205));
+    p.text(rect.center(),egui::Align2::CENTER_CENTER,count.map_or_else(||"— online".into(),|n|format!("{n} online")),egui::FontId::proportional(12.),egui::Color32::WHITE);
+}
 
 enum Response {
     Paired(String,String),
@@ -18,9 +59,7 @@ enum Response {
 #[derive(Default)]
 pub(super) struct Bridge {
     account:Option<u64>,
-    unlocked:bool,
     task:Option<Receiver<Result<Response,String>>>,
-    password:String,
     sender:String,
     inbox:String,
     expires:Option<Instant>,
@@ -29,18 +68,18 @@ pub(super) struct Bridge {
 }
 
 fn exchange(endpoint:&str,uid:u64,secret:String,doc:u64)->Result<Response,String>{
-    let body=serde_json::json!({"account":uid,"secret":secret}).to_string();
+    let body=request_body(uid,endpoint,&secret);
     let mut r=ureq::post(format!("{API}/v2/{endpoint}"))
         .config().timeout_global(Some(Duration::from_secs(60))).build()
         .header("Content-Type","application/json").send(body.as_bytes())
-        .map_err(|_|"Could not connect. Check your password, account and network.")?;
+        .map_err(|_|"Could not connect. Check the network or create a new pair.")?;
     if r.status().as_u16()==204 {return Err("Nothing sent yet. Send from RuForma and try again.".into());}
     let mut bytes=Vec::new();
     let max=if endpoint=="pair"{2048}else{16<<20};
     r.body_mut().with_config().limit(max).reader().read_to_end(&mut bytes).map_err(|_|"Incomplete response")?;
     if endpoint=="pair" {
         let v:serde_json::Value=serde_json::from_slice(&bytes).map_err(|_|"Invalid response")?;
-        let key=|k:&str|v[k].as_str().filter(|s|s.len()==32&&s.bytes().all(|b|b.is_ascii_hexdigit())).map(str::to_owned).ok_or("Wrong password or already claimed by another account");
+        let key=|k:&str|v[k].as_str().filter(|s|s.len()==32&&s.bytes().all(|b|b.is_ascii_hexdigit())).map(str::to_owned).ok_or("Invalid pairing response. Try again.");
         return Ok(Response::Paired(key("send")?,key("read")?));
     }
     if !bytes.starts_with(b"glTF"){return Err("Missing or expired transfer".into());}
@@ -129,12 +168,13 @@ impl Editor {
     pub(crate) fn ruforma_file(&mut self,path:PathBuf,account:u64,document:u64){
         if self.game.account.user_id()!=Some(account) || self.game.doc.id!=document || self.game.is_playing() {return;}
         let b=&mut self.mcp.ruforma;
-        if b.account==Some(account) && b.unlocked {
+        if b.account==Some(account) {
             b.message="Reading RuForma export…".into();
             b.run(move||read_model(path,document));
         }
     }
     pub(super) fn ruforma_poll(&mut self,ctx:&egui::Context){
+        online(ctx);
         let id=self.game.account.user_id();
         let b=&mut self.mcp.ruforma;
         if b.account!=id {*b=Bridge{account:id,..Default::default()};}
@@ -147,7 +187,7 @@ impl Editor {
         b.task=None;
         match reply {
             Ok(Response::Paired(sender,inbox))=>{
-                b.unlocked=true;b.sender=sender;b.inbox=inbox;
+                b.sender=sender;b.inbox=inbox;
                 b.expires=Some(Instant::now()+Duration::from_secs(900));
                 b.message="Pair code ready. Paste it in RuForma → IMO.".into();
             }
@@ -157,7 +197,7 @@ impl Editor {
                 }else{b.message="Place changed. Receive again in Edit mode.".into();}
             }
             Ok(Response::Imported(doc,dom,report))=>{
-                if !b.unlocked || self.game.doc.id!=doc || self.game.is_playing() || self.place_loading(){
+                if self.game.doc.id!=doc || self.game.is_playing() || self.place_loading(){
                     self.mcp.ruforma.message="Project changed. Import cancelled.".into();return;
                 }
                 let Some(parent)=self.game.doc.workspace() else{self.mcp.ruforma.message="Open a place with a Workspace.".into();return};
@@ -179,16 +219,14 @@ impl Editor {
         let b=&mut self.mcp.ruforma;
         if b.account!=Some(uid){return;}
         ui.strong(format!("@{username}  /  RuForma Studio"));
-        if owner(&username){b.unlocked=true;}
+
         let ready=b.task.is_none() && !self.game.is_playing();
         let doc=self.game.doc.id;
         if b.expires.is_some_and(|e|Instant::now()>=e){b.sender.clear();b.inbox.clear();}
         if b.sender.is_empty(){
-            ui.label(if owner(&username){"Free owner access · Use the private owner password for direct transfers."}else{"Enter your access password. First use binds it to this Roblox account. Keep it for future sessions."});
-            ui.add(egui::TextEdit::singleline(&mut b.password).password(true).hint_text("Access password").char_limit(64));
-            if ui.add_enabled(ready&&!b.password.trim().is_empty(),egui::Button::new("Connect RuForma")).clicked(){
-                let key=b.password.trim().to_ascii_uppercase();b.password.clear();
-                b.run(move||exchange("pair",uid,key,doc));
+            ui.label("Free transfers · One private code per model.");
+            if ui.add_enabled(ready,egui::Button::new("Connect RuForma")).clicked(){
+                b.run(move||exchange("pair",uid,String::new(),doc));
             }
         }else{
             ui.label("Private send code · one model · 15 minutes");
@@ -209,7 +247,7 @@ impl Editor {
                 }
             }else if ui.button("Discard").clicked(){b.preview=None;b.sender.clear();b.inbox.clear();}
         }
-        if b.unlocked{
+        {
             ui.separator();
             if ui.add_enabled(ready,egui::Button::new("Import from RuForma")).clicked(){
                 let picker=rfd::AsyncFileDialog::new().set_title("RuForma export").add_filter("RuForma", &["glb","rbxm","rbxmx"]);
@@ -228,10 +266,9 @@ impl Editor {
 mod tests{
     use super::*;
     #[test]
-    fn ruforma_identity(){
-        assert!(owner("imnotnathan99"));
-        assert!(!owner("imnotnathan99_"));
-        assert!(!owner("imnotnathan99 "));
+    fn ruforma_free_pair(){
+        assert_eq!(request_body(2,"pair","unused"),r#"{"account":2}"#);
+        assert!(request_body(2,"receive","private").contains("private"));
     }
     #[test]
     fn ruforma_hierarchy(){

@@ -987,6 +987,10 @@ pub fn import(bytes: &[u8]) -> Result<Vec<ImportNode>, String> {
 /// Encodes `g` as a skinned Roblox `"version 4.00"` mesh when `g.skin` is
 /// present (partitioning triangles into <=26-bone subsets), or `None` if unskinned.
 pub fn mesh_v4_skinned(g: &Geometry) -> Option<Vec<u8>> {
+    colored_v4(g, &[])
+}
+
+fn colored_v4(g: &Geometry, colors: &[[u8;4]]) -> Option<Vec<u8>> {
     let skin = g.skin.as_ref()?;
     let n = g.positions.len();
     if n < 3 || n % 3 != 0 || skin.bones.is_empty() || skin.corner_bones.len() != n || skin.corner_weights.len() != n {
@@ -1104,12 +1108,12 @@ pub fn mesh_v4_skinned(g: &Geometry) -> Option<Vec<u8>> {
     b.push(0); // num_hq_lods
     b.push(0); // unused
 
-    for (p, nn, uv) in &out_verts {
+    for (i,(p, nn, uv)) in out_verts.iter().enumerate() {
         for f in [p.x, p.y, p.z, nn.x, nn.y, nn.z, uv.x, uv.y] {
             b.extend_from_slice(&f.to_le_bytes());
         }
         b.extend_from_slice(&[127u8, 127, 254, 254]); // tangent
-        b.extend_from_slice(&[255u8, 255, 255, 255]); // RGBA white
+        b.extend_from_slice(colors.get(i).unwrap_or(&[255;4]));
     }
     for env in &out_envelopes {
         b.extend_from_slice(env);
@@ -1165,11 +1169,18 @@ pub fn encode_mesh(g: &Geometry) -> Vec<u8> {
 
 /// A Roblox "version 2.00" mesh holding de-indexed triangles.
 pub fn mesh_v2(g: &Geometry) -> Vec<u8> {
+    colored_mesh(g, &[])
+}
+
+pub(crate) fn colored_mesh(g: &Geometry, colors: &[[u8;4]]) -> Vec<u8> {
+    if !colors.is_empty() && g.skin.is_some() {
+        if let Some(data) = colored_v4(g, colors) { return data; }
+    }
     let n = g.positions.len();
     let mut b = Vec::with_capacity(32 + n * 36 + (n / 3) * 12);
     b.extend_from_slice(b"version 2.00\n");
     b.extend_from_slice(&12u16.to_le_bytes());
-    b.push(36);
+    b.push(if colors.is_empty() {36} else {40});
     b.push(12);
     b.extend_from_slice(&(n as u32).to_le_bytes());
     b.extend_from_slice(&((n / 3) as u32).to_le_bytes());
@@ -1180,6 +1191,7 @@ pub fn mesh_v2(g: &Geometry) -> Vec<u8> {
         for f in [p.x, p.y, p.z, nn.x, nn.y, nn.z, uv.x, uv.y, 0.0] {
             b.extend_from_slice(&f.to_le_bytes());
         }
+        if !colors.is_empty() { b.extend_from_slice(colors.get(i).unwrap_or(&[255;4])); }
     }
     for t in 0..n / 3 {
         for k in 0..3 {
