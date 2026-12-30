@@ -758,10 +758,10 @@ fn studio_theme_colors_as_studio() {
     .unwrap();
     frames(&mut h, &mut doc, 1);
     let out = lines(&mut h);
-    // Studio 0.747's Dark palette (studio_theme.txt).
+    // IMO Studio dark palette (studio_theme.txt).
     assert!(has(&out, "theme StudioTheme Dark"), "{out:#?}");
-    assert!(has(&out, "bg 191a1f 191a1f"), "{out:#?}");
-    assert!(has(&out, "sb 494d5a"), "{out:#?}");
+    assert!(has(&out, "bg 090909 090909"), "{out:#?}");
+    assert!(has(&out, "sb 4d4d4d"), "{out:#?}");
     assert!(has(&out, "err false Argument 1 missing or nil"), "{out:#?}");
 }
 
