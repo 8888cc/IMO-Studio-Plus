@@ -78,7 +78,7 @@ fn imo_wordmark(ui: &mut egui::Ui, compact: bool) {
     ui.painter().text(egui::pos2(x, y - 6.0), egui::Align2::LEFT_CENTER,
         "IMO Studio", egui::FontId::proportional(if compact { 16.0 } else { 17.0 }), theme::text());
     ui.painter().text(egui::pos2(x, y + 10.0), egui::Align2::LEFT_CENTER,
-        if width<292. {"Create  /  Play"}else{"Create  /  Animate  /  Play"}, egui::FontId::proportional(10.5), theme::text_dim());
+        if compact {"Create · Play"}else{"Build · Animate"}, egui::FontId::proportional(10.5), theme::text_dim());
 }
 
 fn accent_tint_bg() -> Color32 {
@@ -651,7 +651,7 @@ impl Editor {
                             match self.start.mobile_tab {
                                 MobileTab::Recent => {
                                     let fold=ui.min_rect().top()+ui.clip_rect().height();
-                                    self.imno_home(ui,todo);
+                                    self.imo_home(ui,todo);
                                     self.mobile_recent_view(ui, compact, todo);
                                     ui.add_space((fold-ui.cursor().top()).max(0.)+24.);
                                     ui.separator();
@@ -2455,7 +2455,7 @@ mod tests {
 
 // Mobile home keeps the two most frequent actions within thumb reach.
 impl Editor {
-    fn imno_home(&mut self,ui:&mut egui::Ui,todo:&mut Vec<Do>) {
+    fn imo_home(&mut self,ui:&mut egui::Ui,todo:&mut Vec<Do>) {
         let width=ui.available_width();
         let wide=width>=620.;
         let short=ui.ctx().content_rect().height()<460.;
@@ -2464,12 +2464,12 @@ impl Editor {
         let p=ui.painter_at(hero);
         p.rect_filled(hero,10.,Color32::BLACK);
         let logo=Rect::from_center_size(Pos2::new(hero.right()-h*0.56,hero.center().y),Vec2::splat(h-4.));
-        crate::icons::paint_logo(&p,logo);
+        if width>=225. {crate::icons::paint_logo(&p,logo);}
         let x=hero.left()+16.;
         let y=hero.center().y;
         let title=if width<260. {16.}else if width<325. {20.} else {25.};
         p.text(Pos2::new(x,y-12.),Align2::LEFT_CENTER,"IMO Studio",FontId::new(title,egui::FontFamily::Name("bold".into())),Color32::WHITE);
-        p.text(Pos2::new(x,y+14.),Align2::LEFT_CENTER,"Create  /  Animate  /  Play",FontId::proportional(13.),Color32::from_gray(192));
+        p.text(Pos2::new(x,y+14.),Align2::LEFT_CENTER,if width<315. {"Create  /  Play"}else{"Create  /  Animate  /  Play"},FontId::proportional(13.),Color32::from_gray(192));
         if hit.clicked(){self.start.mobile_tab=MobileTab::Templates;}
         ui.add_space(7.);
         let gap=8.;

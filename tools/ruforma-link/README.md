@@ -2,7 +2,7 @@
 
 Use a free, one-time code for each model. You only need to sign in to Roblox in IMO Studio. RuForma never asks for your Roblox password or a separate connection password.
 
-1. In IMO Studio open **MCP → RuForma → Create & copy IMO code**. The code lasts 15 minutes.
+1. On mobile tap **Pair RuForma** on the IMO Studio home screen, or open **MCP → RuForma → Create & copy IMO code**. The code lasts 15 minutes.
 2. In RuForma open **IMO → Paste IMO code** on Android, or paste into the code field on desktop. Choose **Send to IMO**. You can also explicitly allow a connected AI to send once.
 3. Return to **MCP → RuForma** in IMO. The tab checks for the model while visible and focused. Review the counts and choose **Insert into Workspace**. This keeps the meshes local.
 4. To get Roblox IDs, choose **Review Roblox mesh & texture uploads**. Check the owner and assets, then confirm **Upload and Replace**. The review includes only imported meshes and images used by this model. Matching references elsewhere in the place also receive the new IDs. Undo restores the local references. It cannot remove uploads from Roblox.
