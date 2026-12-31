@@ -5,7 +5,8 @@
 //! properties and are therefore serialized by the normal place/model exporters.
 
 use egui::{Color32, RichText};
-use rbx_dom_weak::types::{Ref, Variant};
+use rbx_dom_weak::{ustr, types::{Ref, Variant}};
+use rbx_dom_weak::InstanceBuilder;
 
 use crate::app::Editor;
 
@@ -73,12 +74,43 @@ fn fields_for(class: &str) -> &'static [NumericField] {
 }
 
 impl Editor {
+    fn vfx_create(&mut self, class: &str) {
+        let parent = self.game.doc.selection.last().copied()
+            .filter(|r| self.game.doc.exists(*r))
+            .filter(|r| self.game.doc.dom.get_by_ref(*r).is_some_and(|i| {
+                matches!(i.class.as_str(), "Part" | "MeshPart" | "UnionOperation" | "Attachment")
+            }))
+            .or_else(|| self.game.doc.workspace())
+            .unwrap_or_else(|| self.game.doc.default_parent());
+        if class == "ParticleEmitter" {
+            let attachment = if self.game.doc.dom.get_by_ref(parent).is_some_and(|i| i.class == "Attachment") {
+                parent
+            } else {
+                self.game.doc.insert(parent, InstanceBuilder::new("Attachment").with_name("VFXAttachment"))
+            };
+            let emitter = self.game.doc.insert(attachment, InstanceBuilder::new(class).with_name(class));
+            self.select(vec![emitter]);
+        } else {
+            let created = self.game.doc.insert(parent, InstanceBuilder::new(class).with_name(class));
+            self.select(vec![created]);
+        }
+    }
+
     /// Draw the VFX workspace. Edits target real Roblox DataModel properties.
     pub(crate) fn vfx_editor_ui(&mut self, ui: &mut egui::Ui) {
         ui.heading("VFX Editor");
         ui.label(RichText::new("Roblox-native effects").color(Color32::from_rgb(75, 190, 135)));
         ui.add_space(6.0);
         ui.label("Edit ParticleEmitter, Beam, and Trail instances directly. These are standard Roblox instances and properties, not IMOS-only effects.");
+        ui.separator();
+        ui.label(RichText::new("Create effect").strong());
+        ui.horizontal_wrapped(|ui| {
+            if ui.button("＋ Particle Emitter").clicked() { self.vfx_create("ParticleEmitter"); }
+            if ui.button("＋ Beam").clicked() { self.vfx_create("Beam"); }
+            if ui.button("＋ Trail").clicked() { self.vfx_create("Trail"); }
+            if ui.button("＋ Attachment").clicked() { self.vfx_create("Attachment"); }
+        });
+        ui.weak("ParticleEmitter is inserted under an Attachment. Beam and Trail need two Attachments; assign Attachment0 and Attachment1 in Properties.");
         ui.separator();
 
         let selected: Vec<Ref> = self.game.doc.selection.clone();
@@ -131,17 +163,98 @@ impl Editor {
                                     .max_decimals(3)
                             );
                             if response.changed() {
-                                if let Some(instance) = self.game.doc.dom.get_by_ref_mut(reference) {
-                                    if let Some(property) = instance.properties.get_mut(field.name) {
-                                        *property = set_number(property, value);
-                                    }
-                                }
+                                let current = self.game.doc.dom.get_by_ref(reference)
+                                    .and_then(|instance| instance.properties.get(field.name)).cloned();
+                                self.game.doc.set_props(
+                                    &format!("Set VFX {}", field.name),
+                                    vec![(reference, ustr(field.name), current.as_ref()
+                                        .map(|v| set_number(v, value))
+                                        .unwrap_or(Variant::Float32(value as f32)))],
+                                    Some(format!("vfx:{}", field.name)),
+                                );
                             }
                         });
                     }
+                    if class == "ParticleEmitter" || class == "ParticleEmitter2D" {
+                        self.vfx_particle_ranges(ui, reference);
+                        self.vfx_particle_toggles(ui, reference);
+                    } else {
+                        self.vfx_enabled_toggle(ui, reference);
+                    }
                     ui.separator();
-                    ui.weak("Color, Size, Transparency, and WidthScale use the existing sequence editors in the Properties panel.");
+                    ui.weak("Edit Color, Size, Transparency, Squash, WidthScale and other sequence curves from their curve controls in Properties.");
                 });
+        }
+    }
+
+    fn vfx_particle_ranges(&mut self, ui: &mut egui::Ui, reference: Ref) {
+        for property in ["Lifetime", "Speed", "Rotation", "RotSpeed"] {
+            let range = self.game.doc.dom.get_by_ref(reference)
+                .and_then(|i| i.properties.get(property))
+                .and_then(|v| if let Variant::NumberRange(r) = v { Some((r.min as f64, r.max as f64)) } else { None });
+            if let Some((mut min, mut max)) = range {
+                ui.horizontal(|ui| {
+                    ui.label(property);
+                    let a = ui.add(egui::DragValue::new(&mut min).speed(0.05).max_decimals(2)).changed();
+                    let b = ui.add(egui::DragValue::new(&mut max).speed(0.05).max_decimals(2)).changed();
+                    if a || b {
+                        let lo = min.min(max).max(0.0) as f32;
+                        let hi = min.max(max).max(lo) as f32;
+                        self.game.doc.set_props(
+                            &format!("Set VFX {property}"),
+                            vec![(reference, ustr(property), Variant::NumberRange(rbx_dom_weak::types::NumberRange::new(lo, hi)))],
+                            Some(format!("vfx:{property}")),
+                        );
+                    }
+                });
+            }
+        }
+        let spread = self.game.doc.dom.get_by_ref(reference)
+            .and_then(|i| i.properties.get("SpreadAngle"))
+            .and_then(|v| if let Variant::Vector2(v) = v { Some((v.x as f64, v.y as f64)) } else { None });
+        if let Some((mut x, mut y)) = spread {
+            ui.horizontal(|ui| {
+                ui.label("SpreadAngle");
+                let a = ui.add(egui::DragValue::new(&mut x).range(0.0..=180.0).speed(1.0)).changed();
+                let b = ui.add(egui::DragValue::new(&mut y).range(0.0..=180.0).speed(1.0)).changed();
+                if a || b {
+                    self.game.doc.set_props(
+                        "Set VFX SpreadAngle",
+                        vec![(reference, ustr("SpreadAngle"), Variant::Vector2(rbx_dom_weak::types::Vector2::new(x as f32, y as f32)))],
+                        Some("vfx:SpreadAngle".to_string()),
+                    );
+                }
+            });
+        }
+    }
+
+    fn vfx_particle_toggles(&mut self, ui: &mut egui::Ui, reference: Ref) {
+        for property in ["Enabled", "LockedToPart", "VelocityInheritance"] {
+            let mut value = self.game.doc.dom.get_by_ref(reference)
+                .and_then(|i| i.properties.get(property))
+                .and_then(|v| if let Variant::Bool(v) = v { Some(*v) } else { None })
+                .unwrap_or(property != "VelocityInheritance");
+            if ui.checkbox(&mut value, property).changed() {
+                self.game.doc.set_props(
+                    &format!("Set VFX {property}"),
+                    vec![(reference, ustr(property), Variant::Bool(value))],
+                    None,
+                );
+            }
+        }
+    }
+
+    fn vfx_enabled_toggle(&mut self, ui: &mut egui::Ui, reference: Ref) {
+        let mut value = self.game.doc.dom.get_by_ref(reference)
+            .and_then(|i| i.properties.get("Enabled"))
+            .and_then(|v| if let Variant::Bool(v) = v { Some(*v) } else { None })
+            .unwrap_or(true);
+        if ui.checkbox(&mut value, "Enabled").changed() {
+            self.game.doc.set_props(
+                "Set VFX Enabled",
+                vec![(reference, ustr("Enabled"), Variant::Bool(value))],
+                None,
+            );
         }
     }
 }
