@@ -1,11 +1,11 @@
 <p align="center">
-  <img src="docs/brand/cover.webp" width="100%" alt="IMO Studio · Build 30 · Build Roblox places and write Luau.">
+  <img src="docs/brand/cover.webp" width="100%" alt="IMOS+ · Build 30 · Build Roblox places and write Luau.">
 </p>
 
 <p align="center">
-  <a href="https://github.com/imnotnathan99-dev/IMO-Studio/releases/download/build-30/IMO-Studio-arm64-v8a.apk"><img src="docs/brand/android.png" alt="Download IMO Studio for Android (ARM64)" width="230"></a>
-  <a href="https://github.com/imnotnathan99-dev/IMO-Studio/releases/download/build-30/IMO-Studio-Windows-x64.zip"><img src="docs/brand/windows.png" alt="Download IMO Studio for Windows (x64 ZIP)" width="230"></a>
-  <a href="https://github.com/imnotnathan99-dev/IMO-Studio/releases/download/build-30/IMO-Studio-Linux-x86_64.tar.gz"><img src="docs/brand/linux.png" alt="Download IMO Studio for Linux (x64 tar.gz)" width="230"></a>
+  <a href="https://github.com/imnotnathan99-dev/IMO-Studio/releases/download/build-30/IMO-Studio-arm64-v8a.apk"><img src="docs/brand/android.png" alt="Download IMOS+ for Android (ARM64)" width="230"></a>
+  <a href="https://github.com/imnotnathan99-dev/IMO-Studio/releases/download/build-30/IMO-Studio-Windows-x64.zip"><img src="docs/brand/windows.png" alt="Download IMOS+ for Windows (x64 ZIP)" width="230"></a>
+  <a href="https://github.com/imnotnathan99-dev/IMO-Studio/releases/download/build-30/IMO-Studio-Linux-x86_64.tar.gz"><img src="docs/brand/linux.png" alt="Download IMOS+ for Linux (x64 tar.gz)" width="230"></a>
 </p>
 
 <p align="center">
@@ -32,7 +32,7 @@
 
 ## Pair the editors
 
-1. Sign in to Roblox in [IMO Studio](https://github.com/imnotnathan99-dev/IMO-Studio). Tap **Pair RuForma** on mobile or open **MCP → RuForma**, then **Create & copy IMO code**.
+1. Sign in to Roblox in [IMOS+](https://github.com/imnotnathan99-dev/IMO-Studio). Tap **Pair RuForma** on mobile or open **MCP → RuForma**, then **Create & copy IMO code**.
 2. In [RuForma Studio](https://github.com/imnotnathan99-dev/RuForma-Studio), open **IMO** (under **More** on smaller screens). Choose **Paste IMO code** and **Send to IMO**.
 3. Return to the RuForma tab in IMO. Review the mesh, bone and animation counts, then choose **Insert into Workspace**.
 
@@ -44,7 +44,7 @@ Open **MCP Server** and review **Permissions**. Use the local endpoint on deskto
 
 Connected assistants have floating name tags. Use `toolbox_search` to find assets and review insert requests from `toolbox_insert`. The `upload_vfx_asset` tool requests approval for a GLB, texture or sound. Check the destination and rights before uploading.
 
-## Support IMO Studio
+## Support IMOS+
 
 Open **Donate** on Home or **File → Donate via QRIS** on desktop and choose **Generate QRIS**. A pixel heart appears on the device that created the QR when KiPay confirms payment. Donations to IMO Productions are optional.
 
@@ -65,6 +65,6 @@ The desktop executable keeps the upstream name `rustudio`. Windows users can als
 
 ## Project and license
 
-Maintained by [@imnotnathan99](https://www.tiktok.com/@imnotnathan99) and based on [RuStudio 0.11.4](https://github.com/rustudio-org/rustudio/tree/edff2965812f9c97f8db61b45a2502b0b9cebfc1). IMO Studio is independent of Roblox Corporation and the upstream developers. Using an unofficial client with Roblox services may put your account at risk. Never share your password or session cookie.
+Maintained by [@imnotnathan99](https://www.tiktok.com/@imnotnathan99) and based on [RuStudio 0.11.4](https://github.com/rustudio-org/rustudio/tree/edff2965812f9c97f8db61b45a2502b0b9cebfc1). IMOS+ is independent of Roblox Corporation and the upstream developers. Using an unofficial client with Roblox services may put your account at risk. Never share your password or session cookie.
 
 [GPL-3.0-only](LICENSE) · [Credits](CREDITS.md) · [Font notices](assets/imo/README.txt) · [Upstream documentation](UPSTREAM.md)
