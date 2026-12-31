@@ -71,6 +71,8 @@ pub enum Tab {
     AvatarSettings,
     /// Studio's Terrain Editor (Home / View > Terrain Editor).
     TerrainEditor,
+    /// Roblox-native particle, beam, and trail effect editor.
+    VfxEditor,
     /// Studio's Toolbox (Home / View > Toolbox): src/toolbox.
     Toolbox,
     /// Studio's Asset Manager (Home > Assets, Window > Asset Manager): src/asset_manager.
@@ -113,6 +115,7 @@ impl Tab {
             Tab::Bytecode => "Bytecode",
             Tab::AvatarSettings => "Avatar Settings",
             Tab::TerrainEditor => "Terrain Editor",
+            Tab::VfxEditor => "VFX Editor",
             Tab::Toolbox => "Toolbox",
             Tab::AssetManager => "Asset Manager",
             Tab::FileSync => "File Sync",
@@ -4911,6 +4914,7 @@ impl TabViewer for Viewer<'_> {
             Tab::Bytecode => self.ed.bytecode_panel_ui(ui),
             Tab::AvatarSettings => self.ed.avatar_settings_ui(ui),
             Tab::TerrainEditor => self.ed.terrain_editor_ui(ui),
+            Tab::VfxEditor => self.ed.vfx_editor_ui(ui),
             Tab::Plugin(n) => self.ed.plugin_widget_ui(ui, *n),
             Tab::Addon(id) => self.ed.addon_panel_ui(ui, id),
             Tab::Toolbox => self.ed.toolbox_ui(ui),
@@ -7411,6 +7415,7 @@ impl RustudioApp {
             (Tab::Bytecode, "Bytecode"),
             (Tab::AvatarSettings, "Avatar Settings"),
             (Tab::TerrainEditor, "Terrain Editor"),
+            (Tab::VfxEditor, "VFX Editor"),
             (Tab::Toolbox, "Toolbox"),
             (Tab::AssetManager, "Asset Manager"),
             (Tab::FileSync, "File Sync"),
