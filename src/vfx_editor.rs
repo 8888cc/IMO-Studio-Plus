@@ -23,7 +23,6 @@ const PARTICLE_FIELDS: &[NumericField] = &[
     NumericField { name: "LightEmission", min: 0.0, max: 1.0, step: 0.01 },
     NumericField { name: "LightInfluence", min: 0.0, max: 1.0, step: 0.01 },
     NumericField { name: "Drag", min: 0.0, max: 100.0, step: 0.1 },
-    NumericField { name: "VelocitySpread", min: 0.0, max: 180.0, step: 1.0 },
     NumericField { name: "ZOffset", min: -10.0, max: 10.0, step: 0.1 },
 ];
 
@@ -90,6 +89,19 @@ impl Editor {
             };
             let emitter = self.game.doc.insert(attachment, InstanceBuilder::new(class).with_name(class));
             self.select(vec![emitter]);
+        } else if class == "Beam" || class == "Trail" {
+            let a0 = self.game.doc.insert(parent, InstanceBuilder::new("Attachment").with_name("Attachment0"));
+            let a1 = self.game.doc.insert(parent, InstanceBuilder::new("Attachment").with_name("Attachment1"));
+            let effect = self.game.doc.insert(parent, InstanceBuilder::new(class).with_name(class));
+            self.game.doc.set_props(
+                &format!("Create {class} attachments"),
+                vec![
+                    (effect, ustr("Attachment0"), Variant::Ref(a0)),
+                    (effect, ustr("Attachment1"), Variant::Ref(a1)),
+                ],
+                None,
+            );
+            self.select(vec![effect]);
         } else {
             let created = self.game.doc.insert(parent, InstanceBuilder::new(class).with_name(class));
             self.select(vec![created]);
@@ -182,7 +194,19 @@ impl Editor {
                         self.vfx_enabled_toggle(ui, reference);
                     }
                     ui.separator();
-                    ui.weak("Edit Color, Size, Transparency, Squash, WidthScale and other sequence curves from their curve controls in Properties.");
+                    ui.label(RichText::new("Curve editors").strong());
+                    ui.horizontal_wrapped(|ui| {
+                        if class == "ParticleEmitter" || class == "ParticleEmitter2D" {
+                            if ui.button("Color gradient").clicked() { self.open_color_sequence_editor(&[reference], "Color"); }
+                            if ui.button("Size curve").clicked() { self.open_number_sequence_editor(&[reference], "Size"); }
+                            if ui.button("Transparency curve").clicked() { self.open_number_sequence_editor(&[reference], "Transparency"); }
+                            if ui.button("Squash curve").clicked() { self.open_number_sequence_editor(&[reference], "Squash"); }
+                        } else if class == "Beam" || class == "Trail" {
+                            if ui.button("Color gradient").clicked() { self.open_color_sequence_editor(&[reference], "Color"); }
+                            if ui.button("Transparency curve").clicked() { self.open_number_sequence_editor(&[reference], "Transparency"); }
+                            if class == "Trail" && ui.button("Width curve").clicked() { self.open_number_sequence_editor(&[reference], "WidthScale"); }
+                        }
+                    });
                 });
         }
     }
