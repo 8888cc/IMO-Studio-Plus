@@ -5,7 +5,7 @@
 //! properties and are therefore serialized by the normal place/model exporters.
 
 use egui::{Color32, RichText};
-use rbx_dom_weak::{ustr, types::{Ref, Variant, Vector3}};
+use rbx_dom_weak::{ustr, types::{Ref, Variant, Vector3, NumberRange, NumberSequence, NumberSequenceKeypoint, Color3, ColorSequence, ColorSequenceKeypoint}};
 use rbx_dom_weak::InstanceBuilder;
 
 use crate::app::Editor;
@@ -86,39 +86,95 @@ fn fields_for(class: &str) -> &'static [NumericField] {
 
 impl Editor {
     fn vfx_create(&mut self, class: &str) {
-        let parent = self.game.doc.selection.last().copied()
-            .filter(|r| self.game.doc.exists(*r))
-            .filter(|r| self.game.doc.dom.get_by_ref(*r).is_some_and(|i| {
-                matches!(i.class.as_str(), "Part" | "MeshPart" | "UnionOperation" | "Attachment")
-            }))
-            .or_else(|| self.game.doc.workspace())
-            .unwrap_or_else(|| self.game.doc.default_parent());
+        let selected = self.game.doc.selection.last().copied();
+        let selected_class = selected.and_then(|r| self.game.doc.class_of(r)).map(|c| c.to_string());
+        let selected_parent = selected.and_then(|r| self.game.doc.dom.get_by_ref(r).map(|i| i.parent()));
+        let base = match (selected, selected_class.as_deref()) {
+            (Some(r), Some("Attachment")) => selected_parent.filter(|p| {
+                self.game.doc.class_of(*p).is_some_and(|c| rustudio_core::doc::is_a(&c, "BasePart"))
+            }),
+            (Some(r), Some(c)) if rustudio_core::doc::is_a(c, "BasePart") => Some(r),
+            _ => None,
+        };
+
         if class == "ParticleEmitter" {
-            let attachment = if self.game.doc.dom.get_by_ref(parent).is_some_and(|i| i.class == "Attachment") {
-                parent
+            let Some(base) = base else {
+                self.warn("Select a BasePart or Attachment before adding a ParticleEmitter.");
+                return;
+            };
+            let attachment = if selected_class.as_deref() == Some("Attachment") {
+                selected.unwrap()
             } else {
-                self.game.doc.insert(parent, InstanceBuilder::new("Attachment").with_name("VFXAttachment"))
+                self.game.doc.insert(base, InstanceBuilder::new("Attachment").with_name("VFXAttachment"))
             };
             let emitter = self.game.doc.insert(attachment, InstanceBuilder::new(class).with_name(class));
             self.select(vec![emitter]);
-        } else if class == "Beam" || class == "Trail" {
-            let a0 = self.game.doc.insert(parent, InstanceBuilder::new("Attachment").with_name("Attachment0"));
-            let a1 = self.game.doc.insert(parent, InstanceBuilder::new("Attachment").with_name("Attachment1"));
-            let effect = self.game.doc.insert(parent, InstanceBuilder::new(class).with_name(class));
+            return;
+        }
+
+        if class == "Attachment" || class == "Beam" || class == "Trail" {
+            let Some(base) = base else {
+                self.warn("Select a BasePart first. Roblox Attachments, Beams, and Trails must be connected to a BasePart.");
+                return;
+            };
+            if class == "Attachment" {
+                let created = self.game.doc.insert(base, InstanceBuilder::new(class).with_name("VFXAttachment"));
+                self.select(vec![created]);
+                return;
+            }
+            let a0 = self.game.doc.insert(base, InstanceBuilder::new("Attachment").with_name("Attachment0"));
+            let a1 = self.game.doc.insert(base, InstanceBuilder::new("Attachment").with_name("Attachment1"));
             self.game.doc.set_props(
-                &format!("Create {class} attachments"),
+                "Position VFX attachments",
+                vec![(a1, ustr("Position"), Variant::Vector3(Vector3::new(2.0, 0.0, 0.0)))],
+                None,
+            );
+            let effect = self.game.doc.insert(base, InstanceBuilder::new(class).with_name(class));
+            self.game.doc.set_props(
+                &format!("Connect {class} attachments"),
                 vec![
                     (effect, ustr("Attachment0"), Variant::Ref(a0)),
                     (effect, ustr("Attachment1"), Variant::Ref(a1)),
-                    (a1, ustr("Position"), Variant::Vector3(Vector3::new(2.0, 0.0, 0.0))),
                 ],
                 None,
             );
             self.select(vec![effect]);
-        } else {
-            let created = self.game.doc.insert(parent, InstanceBuilder::new(class).with_name(class));
-            self.select(vec![created]);
         }
+    }
+
+    fn vfx_apply_particle_preset(&mut self, reference: Ref, preset: &str) {
+        let (rate, lifetime, speed, spread, drag, size, transparency, colors) = match preset {
+            "Spark Burst" => (0.0, (0.45, 0.9), (18.0, 30.0), (180.0, 180.0), 0.0,
+                vec![(0.0, 0.25), (1.0, 0.0)], vec![(0.0, 0.0), (1.0, 1.0)],
+                vec![(0.0, Color3::new(1.0, 0.85, 0.25)), (1.0, Color3::new(1.0, 0.25, 0.05))]),
+            "Soft Smoke" => (8.0, (2.0, 4.0), (1.0, 3.0), (18.0, 18.0), 3.0,
+                vec![(0.0, 0.5), (1.0, 3.0)], vec![(0.0, 0.35), (1.0, 1.0)],
+                vec![(0.0, Color3::new(0.55, 0.57, 0.6)), (1.0, Color3::new(0.2, 0.22, 0.25))]),
+            _ => (20.0, (0.4, 0.8), (2.0, 6.0), (12.0, 12.0), 0.5,
+                vec![(0.0, 0.35), (1.0, 0.0)], vec![(0.0, 0.05), (1.0, 1.0)],
+                vec![(0.0, Color3::new(1.0, 0.9, 0.2)), (0.5, Color3::new(1.0, 0.35, 0.03)), (1.0, Color3::new(0.25, 0.04, 0.01))]),
+        };
+        let number_sequence = |points: &[(f32, f32)]| NumberSequence {
+            keypoints: points.iter().map(|(t, v)| NumberSequenceKeypoint::new(*t, *v, 0.0)).collect(),
+        };
+        let color_sequence = ColorSequence {
+            keypoints: colors.iter().map(|(t, c)| ColorSequenceKeypoint::new(*t, *c)).collect(),
+        };
+        self.game.doc.set_props(
+            &format!("Apply {preset} VFX preset"),
+            vec![
+                (reference, ustr("Rate"), Variant::Float32(rate)),
+                (reference, ustr("Lifetime"), Variant::NumberRange(NumberRange::new(lifetime.0, lifetime.1))),
+                (reference, ustr("Speed"), Variant::NumberRange(NumberRange::new(speed.0, speed.1))),
+                (reference, ustr("SpreadAngle"), Variant::Vector2(rbx_dom_weak::types::Vector2::new(spread.0, spread.1))),
+                (reference, ustr("Drag"), Variant::Float32(drag)),
+                (reference, ustr("LightEmission"), Variant::Float32(if preset == "Soft Smoke" { 0.0 } else { 0.8 })),
+                (reference, ustr("Size"), Variant::NumberSequence(number_sequence(&size))),
+                (reference, ustr("Transparency"), Variant::NumberSequence(number_sequence(&transparency))),
+                (reference, ustr("Color"), Variant::ColorSequence(color_sequence)),
+            ],
+            None,
+        );
     }
 
     /// Draw the VFX workspace. Edits target real Roblox DataModel properties.
