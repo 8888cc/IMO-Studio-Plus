@@ -258,6 +258,13 @@ impl Editor {
                     if class == "ParticleEmitter" || class == "ParticleEmitter2D" {
                         self.vfx_particle_ranges(ui, reference);
                         self.vfx_particle_toggles(ui, reference);
+                        ui.separator();
+                        ui.label(RichText::new("Quick presets").strong());
+                        ui.horizontal_wrapped(|ui| {
+                            if ui.button("Spark Burst").clicked() { self.vfx_apply_particle_preset(reference, "Spark Burst"); }
+                            if ui.button("Soft Smoke").clicked() { self.vfx_apply_particle_preset(reference, "Soft Smoke"); }
+                            if ui.button("Fire").clicked() { self.vfx_apply_particle_preset(reference, "Fire"); }
+                        });
                     } else {
                         self.vfx_enabled_toggle(ui, reference);
                         self.vfx_attachment_pickers(ui, reference);
