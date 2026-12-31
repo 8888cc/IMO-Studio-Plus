@@ -5,7 +5,7 @@
 //! properties and are therefore serialized by the normal place/model exporters.
 
 use egui::{Color32, RichText};
-use rbx_dom_weak::{ustr, types::{Ref, Variant, Vector3, NumberRange, NumberSequence, NumberSequenceKeypoint, Color3, ColorSequence, ColorSequenceKeypoint}};
+use rbx_dom_weak::{ustr, types::{ContentId, Ref, Variant, Vector3, NumberRange, NumberSequence, NumberSequenceKeypoint, Color3, ColorSequence, ColorSequenceKeypoint}};
 use rbx_dom_weak::InstanceBuilder;
 
 use crate::app::Editor;
@@ -285,6 +285,10 @@ impl Editor {
                     } else {
                         self.vfx_enabled_toggle(ui, reference);
                         self.vfx_attachment_pickers(ui, reference);
+                        self.vfx_texture_field(ui, reference);
+                    }
+                    if class == "ParticleEmitter" || class == "ParticleEmitter2D" {
+                        self.vfx_texture_field(ui, reference);
                     }
                     ui.separator();
                     ui.label(RichText::new("Curve editors").strong());
@@ -357,7 +361,7 @@ impl Editor {
             let mut value = self.game.doc.dom.get_by_ref(reference)
                 .and_then(|i| i.properties.get(property))
                 .and_then(|v| if let Variant::Bool(v) = v { Some(*v) } else { None })
-                .unwrap_or(property != "VelocityInheritance");
+                .unwrap_or(property == "Enabled");
             if ui.checkbox(&mut value, property).changed() {
                 self.game.doc.set_props(
                     &format!("Set VFX {property}"),
@@ -398,6 +402,46 @@ impl Editor {
                     }
                 });
         }
+    }
+
+    /// Edit Roblox's ContentId texture property without introducing an IMOS-only asset type.
+    fn vfx_texture_field(&mut self, ui: &mut egui::Ui, reference: Ref) {
+        let current = self.game.doc.dom.get_by_ref(reference)
+            .and_then(|instance| instance.properties.get("Texture"))
+            .and_then(|value| match value {
+                Variant::ContentId(content) => Some(content.as_str().to_string()),
+                Variant::String(value) => Some(value.clone()),
+                Variant::Content(content) => content.as_uri().map(str::to_string),
+                _ => None,
+            })
+            .unwrap_or_default();
+        let mut edited = current.clone();
+        ui.horizontal(|ui| {
+            ui.label("Texture");
+            let response = ui.add(
+                egui::TextEdit::singleline(&mut edited)
+                    .hint_text("rbxassetid://…")
+                    .desired_width(ui.available_width())
+            );
+            let commit = response.lost_focus()
+                && ui.input(|input| input.key_pressed(egui::Key::Enter));
+            if commit && edited.trim() != current {
+                let value = edited.trim();
+                let content = if value.is_empty() {
+                    ContentId::from("")
+                } else if value.chars().all(|ch| ch.is_ascii_digit()) {
+                    ContentId::from(format!("rbxassetid://{value}"))
+                } else {
+                    ContentId::from(value)
+                };
+                self.game.doc.set_props(
+                    "Set VFX Texture",
+                    vec![(reference, ustr("Texture"), Variant::ContentId(content))],
+                    None,
+                );
+            }
+        });
+        ui.weak("Paste a Roblox asset URI or numeric image asset ID, then press Enter.");
     }
 
     fn vfx_enabled_toggle(&mut self, ui: &mut egui::Ui, reference: Ref) {
