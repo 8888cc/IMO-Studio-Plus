@@ -63,6 +63,18 @@ fn set_number(value: &Variant, next: f64) -> Variant {
     }
 }
 
+fn numeric_value(instance: &rbx_dom_weak::Instance, field: &str) -> Option<f64> {
+    instance.properties.get(field).and_then(number).or_else(|| match field {
+        "Rate" => Some(20.0),
+        "LightEmission" => Some(0.0),
+        "LightInfluence" => Some(1.0),
+        "Drag" | "ZOffset" | "TextureSpeed" => Some(0.0),
+        "Width0" | "Width1" | "TextureLength" => Some(1.0),
+        "MinLength" => Some(0.0),
+        _ => None,
+    })
+}
+
 fn fields_for(class: &str) -> &'static [NumericField] {
     match class {
         "ParticleEmitter" | "ParticleEmitter2D" => PARTICLE_FIELDS,
@@ -161,8 +173,7 @@ impl Editor {
                     ui.label(RichText::new("Core properties").strong());
                     for field in fields_for(&class) {
                         let Some(current) = self.game.doc.dom.get_by_ref(reference)
-                            .and_then(|instance| instance.properties.get(field.name))
-                            .and_then(number) else {
+                            .and_then(|instance| numeric_value(instance, field.name)) else {
                                 continue;
                             };
                         let mut value = current.clamp(field.min, field.max);
@@ -215,7 +226,13 @@ impl Editor {
         for property in ["Lifetime", "Speed", "Rotation", "RotSpeed"] {
             let range = self.game.doc.dom.get_by_ref(reference)
                 .and_then(|i| i.properties.get(property))
-                .and_then(|v| if let Variant::NumberRange(r) = v { Some((r.min as f64, r.max as f64)) } else { None });
+                .and_then(|v| if let Variant::NumberRange(r) = v { Some((r.min as f64, r.max as f64)) } else { None })
+                .or_else(|| match property {
+                    "Lifetime" => Some((5.0, 10.0)),
+                    "Speed" => Some((5.0, 5.0)),
+                    "Rotation" | "RotSpeed" => Some((0.0, 0.0)),
+                    _ => None,
+                });
             if let Some((mut min, mut max)) = range {
                 ui.horizontal(|ui| {
                     ui.label(property);
@@ -235,7 +252,8 @@ impl Editor {
         }
         let spread = self.game.doc.dom.get_by_ref(reference)
             .and_then(|i| i.properties.get("SpreadAngle"))
-            .and_then(|v| if let Variant::Vector2(v) = v { Some((v.x as f64, v.y as f64)) } else { None });
+            .and_then(|v| if let Variant::Vector2(v) = v { Some((v.x as f64, v.y as f64)) } else { None })
+            .or(Some((0.0, 0.0)));
         if let Some((mut x, mut y)) = spread {
             ui.horizontal(|ui| {
                 ui.label("SpreadAngle");
