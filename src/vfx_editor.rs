@@ -5,7 +5,7 @@
 //! properties and are therefore serialized by the normal place/model exporters.
 
 use egui::{Color32, RichText};
-use rbx_dom_weak::{ustr, types::{Ref, Variant}};
+use rbx_dom_weak::{ustr, types::{Ref, Variant, Vector3}};
 use rbx_dom_weak::InstanceBuilder;
 
 use crate::app::Editor;
@@ -110,6 +110,7 @@ impl Editor {
                 vec![
                     (effect, ustr("Attachment0"), Variant::Ref(a0)),
                     (effect, ustr("Attachment1"), Variant::Ref(a1)),
+                    (a1, ustr("Position"), Variant::Vector3(Vector3::new(2.0, 0.0, 0.0))),
                 ],
                 None,
             );
@@ -203,6 +204,7 @@ impl Editor {
                         self.vfx_particle_toggles(ui, reference);
                     } else {
                         self.vfx_enabled_toggle(ui, reference);
+                        self.vfx_attachment_pickers(ui, reference);
                     }
                     ui.separator();
                     ui.label(RichText::new("Curve editors").strong());
@@ -283,6 +285,38 @@ impl Editor {
                     None,
                 );
             }
+        }
+    }
+
+    fn vfx_attachment_pickers(&mut self, ui: &mut egui::Ui, reference: Ref) {
+        let attachments: Vec<(Ref, String)> = self.game.doc.dom.descendants()
+            .filter(|i| i.class == "Attachment")
+            .map(|i| (i.referent(), i.name.clone()))
+            .collect();
+        if attachments.is_empty() {
+            ui.weak("Create or select Attachments to connect this effect.");
+            return;
+        }
+        for property in ["Attachment0", "Attachment1"] {
+            let current = self.game.doc.dom.get_by_ref(reference)
+                .and_then(|i| i.properties.get(property))
+                .and_then(|v| if let Variant::Ref(r) = v { Some(*r) } else { None });
+            let selected_name = current.and_then(|r| attachments.iter().find(|(a, _)| *a == r).map(|(_, n)| n.as_str()))
+                .unwrap_or("Choose attachment");
+            egui::ComboBox::from_id_salt((reference, property))
+                .selected_text(format!("{property}: {selected_name}"))
+                .show_ui(ui, |ui| {
+                    for (attachment, name) in &attachments {
+                        let label = format!("{name} ({:?})", attachment);
+                        if ui.selectable_label(current == Some(*attachment), label).clicked() {
+                            self.game.doc.set_props(
+                                &format!("Set VFX {property}"),
+                                vec![(reference, ustr(property), Variant::Ref(*attachment))],
+                                None,
+                            );
+                        }
+                    }
+                });
         }
     }
 
