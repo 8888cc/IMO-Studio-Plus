@@ -449,26 +449,21 @@ pub fn triangles(polys: &[Poly]) -> Vec<([DVec3; 3], [f32; 3])> {
     let mut out = Vec::new();
     for p in &polys {
         let n = p.v.len();
-        // Collinear corners (T-junction vertices): a fan from the centroid
-        // keeps every edge in a real triangle; else a plain fan.
-        let collinear = (0..n).any(|i| {
-            let (a, b, c) = (p.v[(i + n - 1) % n], p.v[i], p.v[(i + 1) % n]);
-            (b - a).cross(c - b).length() <= 1e-9 * (b - a).length().max(1.0) * (c - b).length().max(1.0)
-        });
-        if collinear {
-            let c = p.v.iter().copied().sum::<DVec3>() / n as f64;
-            for i in 0..n {
-                let t = [c, p.v[i], p.v[(i + 1) % n]];
-                if (t[1] - t[0]).cross(t[2] - t[0]).length() > 1e-12 {
-                    out.push((t, p.color));
-                }
-            }
-        } else {
-            for i in 1..n - 1 {
-                let t = [p.v[0], p.v[i], p.v[i + 1]];
-                if (t[1] - t[0]).cross(t[2] - t[0]).length() > 1e-9 {
-                    out.push((t, p.color));
-                }
+        // BSP output polygons are convex. Start the fan at a strict corner,
+        // not at a collinear T-junction vertex: this keeps every split boundary
+        // edge represented while producing the minimum n-2 triangles.
+        let anchor = (0..n).find(|&i| {
+            let a = p.v[(i + n - 1) % n];
+            let b = p.v[i];
+            let c = p.v[(i + 1) % n];
+            (b - a).cross(c - b).length() > 1e-9
+        }).unwrap_or(0);
+        for offset in 1..n - 1 {
+            let a = p.v[anchor];
+            let b = p.v[(anchor + offset) % n];
+            let c = p.v[(anchor + offset + 1) % n];
+            if (b - a).cross(c - a).length() > 1e-9 {
+                out.push(([a, b, c], p.color));
             }
         }
     }
