@@ -113,6 +113,7 @@ pub const PLACEMENTS: &[Placement] = &[
     // Left.
     row("toolbox", "Toolbox", Left, &[TabWith("terrain_editor")], 0.2),
     row("terrain_editor", "Terrain Editor", Left, &[TabWith("toolbox")], 0.29),
+    row("vfx_editor", "VFX Editor", Left, &[TabWith("toolbox")], 0.25),
     row("find_in_place", "Find in Place", Left, &[], 0.2),
     row("align", "Align", Left, &[], 0.18),
     row("insert_object", "Insert Object", Left, &[], 0.18),
@@ -211,6 +212,7 @@ impl Tab {
             Tab::Bytecode => "bytecode",
             Tab::AvatarSettings => "avatar_settings",
             Tab::TerrainEditor => "terrain_editor",
+            Tab::VfxEditor => "vfx_editor",
             Tab::Toolbox => "toolbox",
             Tab::AssetManager => "asset_manager",
             Tab::FileSync => "file_sync",

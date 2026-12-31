@@ -47,6 +47,7 @@ pub enum SavedTab {
     Assistant,
     Generator,
     Profiler,
+    VfxEditor,
     /// A dockable programmable addon panel keyed by `"{addon_id}:{panel_id}"`.
     Addon(String),
 }
@@ -68,6 +69,7 @@ impl SavedTab {
             Tab::Assistant => SavedTab::Assistant,
             Tab::Generator => SavedTab::Generator,
             Tab::Profiler => SavedTab::Profiler,
+            Tab::VfxEditor => SavedTab::VfxEditor,
             Tab::Addon(id) => SavedTab::Addon((*id).to_string()),
             // (the Controller Emulator starts closed: the controller is off;
             // PlayClient tabs are ephemeral to an active Server & Clients session)
@@ -94,6 +96,7 @@ impl SavedTab {
             SavedTab::Assistant => Tab::Assistant,
             SavedTab::Generator => Tab::Generator,
             SavedTab::Profiler => Tab::Profiler,
+            SavedTab::VfxEditor => Tab::VfxEditor,
             SavedTab::Addon(id) => Tab::Addon(crate::addons::intern_panel_id(id)),
         })
     }

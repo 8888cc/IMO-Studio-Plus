@@ -46,6 +46,7 @@ pub mod collaborate_ui;
 pub mod game_settings_ui;
 pub mod join_ui;
 pub mod app;
+pub mod vfx_editor;
 mod viewport_fullscreen;
 #[cfg(not(target_arch = "wasm32"))]
 mod native_loop;
