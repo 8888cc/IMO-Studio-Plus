@@ -24,6 +24,9 @@
 
 **Windows** users can extract the ZIP and run `install.cmd` or `rustudio.exe`. On **Linux**, extract the archive, run `sh install.sh` and open `~/.local/bin/imo-studio`.
 
+## About IMOS+
+IMOS+ is a Modified version of IMO Studio. IMOS+ Will have more UI Freedom and More Tools to use. Such as built-in VFX editor,Some bug fixes, Custom Ui Maker, et cetera. Modified by 842c or atefortussi
+
 ## Create on a phone
 
 - **Start a place.** Choose **New place** or open a local `.rbxl` or `.rbxlx` file. Choose **Lite** under performance settings for a lighter viewport.
