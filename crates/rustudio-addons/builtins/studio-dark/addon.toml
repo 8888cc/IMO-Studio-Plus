@@ -1,9 +1,9 @@
 schema = 1
 id = "rustudio.studio-dark"
-name = "Studio Dark"
+name = "IMOS+ Green"
 version = "1.0.0"
-author = "RusTudio"
-description = "Default dark UI and Luau syntax theme modeled after Roblox Studio Dark."
+author = "IMOS+"
+description = "The default IMOS+ dark interface with a fresh green accent palette."
 min_rustudio = "0.8.0"
 platforms = ["desktop", "web"]
 
