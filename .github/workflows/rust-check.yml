@@ -39,12 +39,10 @@ jobs:
         uses: dtolnay/rust-toolchain@stable
         with:
           targets: aarch64-linux-android
-      - name: Install Android SDK
-        uses: android-actions/setup-android@v3
       - name: Install Android NDK
         shell: bash
         run: |
-          sdkmanager "ndk;27.2.12479018"
+          sdkmanager --install "ndk;27.2.12479018"
           echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/27.2.12479018" >> "$GITHUB_ENV"
           echo "$ANDROID_HOME/ndk/27.2.12479018/toolchains/llvm/prebuilt/linux-x86_64/bin" >> "$GITHUB_PATH"
       - name: Configure Android linker
