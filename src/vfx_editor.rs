@@ -72,6 +72,7 @@ fn numeric_value(instance: &rbx_dom_weak::Instance, field: &str) -> Option<f64> 
         "VelocityInheritance" => Some(0.0),
         "Drag" | "ZOffset" | "TextureSpeed" => Some(0.0),
         "Width0" | "Width1" | "TextureLength" => Some(1.0),
+        "Lifetime" => Some(2.0),
         "MinLength" => Some(0.0),
         _ => None,
     })
