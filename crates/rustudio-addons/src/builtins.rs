@@ -346,7 +346,10 @@ mod tests {
         let (theme, warnings) =
             UiTheme::parse_toml(dark_file, DEFAULT_UI_THEME_ID, "Studio Dark").unwrap();
         assert!(warnings.is_empty());
-        assert_eq!(theme, UiTheme::base_dark());
+        assert_eq!(theme.name, "IMOS+ Green");
+        assert_eq!(theme.accent, Rgba::rgb(34, 197, 94));
+        assert_eq!(theme.select, Rgba::rgb(74, 222, 128));
+        assert_eq!(theme.select_bg, Rgba::rgb(20, 83, 45));
     }
 
     #[test]
