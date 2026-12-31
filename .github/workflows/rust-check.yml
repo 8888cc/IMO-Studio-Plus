@@ -1,4 +1,4 @@
-name: Rust compile check
+name: Windows and Android 64-bit checks
 
 on:
   pull_request:
@@ -14,9 +14,9 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  cargo-check:
-    name: cargo check (library)
-    runs-on: ubuntu-latest
+  windows-x64:
+    name: Windows x64 compile check
+    runs-on: windows-latest
     timeout-minutes: 45
     steps:
       - name: Check out source
@@ -27,3 +27,31 @@ jobs:
         uses: Swatinem/rust-cache@v2
       - name: Compile library
         run: cargo check --lib
+
+  android-arm64:
+    name: Android arm64-v8a compile check
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Install stable Rust target
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+      - name: Install Android SDK
+        uses: android-actions/setup-android@v3
+      - name: Install Android NDK
+        shell: bash
+        run: |
+          sdkmanager "ndk;27.2.12479018"
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/27.2.12479018" >> "$GITHUB_ENV"
+          echo "$ANDROID_HOME/ndk/27.2.12479018/toolchains/llvm/prebuilt/linux-x86_64/bin" >> "$GITHUB_PATH"
+      - name: Configure Android linker
+        shell: bash
+        run: |
+          echo "CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER=$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android26-clang" >> "$GITHUB_ENV"
+      - name: Cache Cargo
+        uses: Swatinem/rust-cache@v2
+      - name: Compile Android arm64 library
+        run: cargo check --lib --target aarch64-linux-android
