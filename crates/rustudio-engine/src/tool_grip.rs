@@ -337,6 +337,32 @@ print("R6", h6.CanCollide)
     }
 
     #[test]
+    fn r15_scale_value_changes_resize_the_body_live() {
+        let out = run(
+            r#"
+local model = Instance.new("Model")
+local humanoid = Instance.new("Humanoid"); humanoid.Parent = model
+for _, name in ipairs({"UpperTorso", "LowerTorso", "RightHand", "LeftHand"}) do
+  local part = Instance.new("Part"); part.Name = name
+  part.Size = Vector3.new(2, 2, 1); part.Parent = model
+end
+local height = Instance.new("NumberValue"); height.Name = "BodyHeightScale"
+height.Value = 1; height.Parent = humanoid
+model.Parent = workspace
+local before = model.UpperTorso.Size.Y
+height.Value = 0.5
+local after = model.UpperTorso.Size.Y
+print("live R15 height", before, after)
+"#,
+            RunMode::Edit,
+        );
+        let o = out.join("\n");
+        assert!(o.contains("live R15 height"), "{o}");
+        let line = o.lines().find(|line| line.contains("live R15 height")).unwrap_or("");
+        assert!(line.split_whitespace().last().and_then(|v| v.parse::<f32>().ok()).is_some_and(|v| v < 2.0), "{o}");
+    }
+
+    #[test]
     fn saved_npc_tools_are_gripped_at_load() {
         let mut d = Document::new_place();
         let ws = d.workspace().unwrap();
