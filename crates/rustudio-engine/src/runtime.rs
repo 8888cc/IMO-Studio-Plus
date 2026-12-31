@@ -8298,6 +8298,36 @@ fn decal_views(lua: &Lua, r: Ref, key: rbx_dom_weak::Ustr, v: &Variant) -> mlua:
     ]))
 }
 
+fn update_r15_scale_from_value(w: &mut World, value_ref: Ref) {
+    let Some((humanoid, model)) = (|| {
+        let d = w.d();
+        let value_inst = d.dom.get_by_ref(value_ref)?;
+        if value_inst.class != "NumberValue" && value_inst.class != "IntValue" { return None; }
+        if !matches!(value_inst.name.as_str(), "BodyHeightScale" | "BodyWidthScale" | "BodyDepthScale" | "HeadScale" | "BodyTypeScale" | "BodyProportionScale") { return None; }
+        let humanoid = value_inst.parent();
+        if d.dom.get_by_ref(humanoid)?.class != "Humanoid" { return None; }
+        let model = d.dom.get_by_ref(humanoid)?.parent();
+        let m = d.dom.get_by_ref(model)?;
+        let has_r15 = ["UpperTorso", "LowerTorso", "RightHand", "LeftHand"].iter().all(|name| m.children().iter().any(|child| d.dom.get_by_ref(*child).is_some_and(|i| i.name.as_str() == *name)));
+        has_r15.then_some((humanoid, model))
+    })() else { return };
+    let mut scales = crate::rig::Scales::default();
+    let d = w.d();
+    let Some(h) = d.dom.get_by_ref(humanoid) else { return };
+    for &child in h.children() {
+        let Some(i) = d.dom.get_by_ref(child) else { continue };
+        let v = match i.properties.get(&ustr("Value")) {
+            Some(Variant::Float32(v)) => *v, Some(Variant::Float64(v)) => *v as f32,
+            Some(Variant::Int32(v)) => *v as f32, Some(Variant::Int64(v)) => *v as f32, _ => continue,
+        };
+        match i.name.as_str() {
+            "BodyHeightScale" => scales.height = v, "BodyWidthScale" => scales.width = v,
+            "BodyDepthScale" => scales.depth = v, "HeadScale" => scales.head = v,
+            "BodyTypeScale" => scales.body_type = v, "BodyProportionScale" => scales.proportion = v, _ => {}
+        }
+    }
+    crate::rig::apply_r15_scales(&mut w.dm().dom, model, &scales);
+}
 fn store_prop_in_world(
     lua: &Lua,
     mut w: mlua::AppDataRefMut<'_, World>,
@@ -8445,6 +8475,7 @@ fn store_prop_in_world(
         note_prop_changes(&mut w, r, &before);
     }
     if changed {
+        if name == "Value" { update_r15_scale_from_value(&mut w, r); }
         w.dm().mark_prop(r, key);
         mirror_vf_camera(&mut w, r, name);
         // (The record only when a peer takes it: no name copied per write
