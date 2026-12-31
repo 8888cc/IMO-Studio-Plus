@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/brand/cover.webp" width="100%" alt="IMOS+ · Build 30 · Build Roblox places and write Luau.">
+  <img src="docs/brand/cover.webp" width="100%" alt="IMOS+ · Build 30 · ">
 </p>
 
 <p align="center">
@@ -44,7 +44,7 @@ Open **MCP Server** and review **Permissions**. Use the local endpoint on deskto
 
 Connected assistants have floating name tags. Use `toolbox_search` to find assets and review insert requests from `toolbox_insert`. The `upload_vfx_asset` tool requests approval for a GLB, texture or sound. Check the destination and rights before uploading.
 
-## Support IMOS+
+## Support IMO Studio
 
 Open **Donate** on Home or **File → Donate via QRIS** on desktop and choose **Generate QRIS**. A pixel heart appears on the device that created the QR when KiPay confirms payment. Donations to IMO Productions are optional.
 
@@ -65,6 +65,6 @@ The desktop executable keeps the upstream name `rustudio`. Windows users can als
 
 ## Project and license
 
-Maintained by [@imnotnathan99](https://www.tiktok.com/@imnotnathan99) and based on [RuStudio 0.11.4](https://github.com/rustudio-org/rustudio/tree/edff2965812f9c97f8db61b45a2502b0b9cebfc1). IMOS+ is independent of Roblox Corporation and the upstream developers. Using an unofficial client with Roblox services may put your account at risk. Never share your password or session cookie.
+Maintained by [@imnotnathan99](https://www.tiktok.com/@imnotnathan99) and based on [RuStudio 0.11.4](https://github.com/rustudio-org/rustudio/tree/edff2965812f9c97f8db61b45a2502b0b9cebfc1). IMO Studio is independent of Roblox Corporation and the upstream developers. Using an unofficial client with Roblox services may put your account at risk. Never share your password or session cookie.
 
 [GPL-3.0-only](LICENSE) · [Credits](CREDITS.md) · [Font notices](assets/imo/README.txt) · [Upstream documentation](UPSTREAM.md)
