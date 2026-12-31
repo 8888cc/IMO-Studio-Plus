@@ -8327,6 +8327,33 @@ fn update_r15_scale_from_value(w: &mut World, value_ref: Ref) {
         }
     }
     crate::rig::apply_r15_scales(&mut w.dm().dom, model, &scales);
+    // The scale helper writes directly to the DOM; mark its derived geometry
+    // and joint properties so render/physics consumers observe the update.
+    let d = w.d();
+    let mut parts = d.dom.get_by_ref(model).map(|m| m.children().to_vec()).unwrap_or_default();
+    let mut attachments = Vec::new();
+    let mut joints = Vec::new();
+    for &part in &parts {
+        if let Some(i) = d.dom.get_by_ref(part) {
+            if i.class == "Motor6D" { joints.push(part); }
+            for &child in i.children() {
+                if let Some(ci) = d.dom.get_by_ref(child) {
+                    if ci.class == "Attachment" { attachments.push(child); }
+                    if ci.class == "Motor6D" { joints.push(child); }
+                }
+            }
+        }
+    }
+    parts.retain(|part| d.dom.get_by_ref(*part).is_some_and(|i| doc::is_a(&i.class, "BasePart")));
+    drop(d);
+    let d = w.dm();
+    for part in parts { d.mark_prop(part, ustr("Size")); }
+    for attachment in attachments { d.mark_prop(attachment, ustr("CFrame")); }
+    for joint in joints {
+        d.mark_prop(joint, ustr("C0"));
+        d.mark_prop(joint, ustr("C1"));
+    }
+    d.mark_prop(humanoid, ustr("HipHeight"));
 }
 fn store_prop_in_world(
     lua: &Lua,
