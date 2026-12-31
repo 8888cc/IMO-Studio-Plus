@@ -43,7 +43,6 @@ jobs:
       - name: Install Android NDK
         shell: bash
         run: |
-          yes | sdkmanager --licenses
           sdkmanager "ndk;27.2.12479018"
           echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/27.2.12479018" >> "$GITHUB_ENV"
       - name: Install stable Rust target
