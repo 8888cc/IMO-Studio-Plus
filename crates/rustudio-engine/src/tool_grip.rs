@@ -453,6 +453,31 @@ print("LIVE_GRIP_OK")
         assert!(o.contains("LIVE_GRIP_OK"), "{o}");
     }
 
+
+    #[test]
+    fn edit_mode_parenting_creates_and_removes_right_grip() {
+        let out = run(
+            &format!(
+                "{RIG}{}",
+                r#"
+local m = rig(true, workspace)
+local t, h = sword()
+t.Parent = game.ServerStorage
+t.Parent = m
+local rg = m.RightHand:FindFirstChild("RightGrip")
+assert(rg and rg:IsA("Weld"), "Edit mode did not create RightGrip")
+assert(rg.Part0 == m.RightHand and rg.Part1 == h, "Edit mode RightGrip parts are wrong")
+t.Parent = game.ServerStorage
+assert(m.RightHand:FindFirstChild("RightGrip") == nil, "Edit mode did not remove RightGrip")
+print("EDIT_GRIP_OK")
+"#
+            ),
+            RunMode::Edit,
+        );
+        let o = out.join("\\n");
+        assert!(o.contains("EDIT_GRIP_OK"), "{o}");
+    }
+
     #[test]
     fn part_size_limits_in_luau() {
         let out = run(
