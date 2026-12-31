@@ -6297,7 +6297,7 @@ impl RustudioApp {
             ui.add_space(8.0);
             ui.label("Credits");
             ui.add_space(4.0);
-            ui.label("Built on RuStudio");
+            ui.label("Built on Rustudio");
             ui.label("IMO Studio / imnotnathan99");
             ui.add_space(12.0);
             if ui.button("Continue").clicked() {
