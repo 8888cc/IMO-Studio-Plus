@@ -7197,12 +7197,12 @@ fn set_parent_opts(
         } else {
             Vec::new()
         };
-        let gripped = if flags.has_tool && w.mode != RunMode::Edit {
+        let gripped = if flags.has_tool {
             crate::tool_grip::gripped_tools(w.d(), r, enters_ws, old)
         } else {
             Vec::new()
         };
-        let mut ungripped = if flags.is_tool_root && w.mode != RunMode::Edit {
+        let mut ungripped = if flags.is_tool_root {
             crate::tool_grip::ungripped_welds(w.d(), r, old)
         } else {
             Vec::new()
