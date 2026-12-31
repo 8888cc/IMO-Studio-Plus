@@ -65,7 +65,7 @@ fn set_number(value: &Variant, next: f64) -> Variant {
 }
 
 fn numeric_value(instance: &rbx_dom_weak::Instance, field: &str) -> Option<f64> {
-    instance.properties.get(field).and_then(number).or_else(|| match field {
+    instance.properties.get(&ustr(field)).and_then(number).or_else(|| match field {
         "Rate" => Some(20.0),
         "LightEmission" => Some(0.0),
         "LightInfluence" => Some(1.0),
@@ -207,7 +207,7 @@ impl Editor {
         let supported: Vec<(Ref, String, String)> = selected.iter().filter_map(|r| {
             let instance = self.game.doc.dom.get_by_ref(*r)?;
             matches!(instance.class.as_str(), "ParticleEmitter" | "ParticleEmitter2D" | "Beam" | "Trail")
-                .then(|| (*r, instance.class.clone(), instance.name.clone()))
+                .then(|| (*r, instance.class.to_string(), instance.name.clone()))
         }).collect();
 
         if supported.is_empty() {
@@ -247,7 +247,7 @@ impl Editor {
                             );
                             if response.changed() {
                                 let current = self.game.doc.dom.get_by_ref(reference)
-                                    .and_then(|instance| instance.properties.get(field.name)).cloned();
+                                    .and_then(|instance| instance.properties.get(&ustr(field.name))).cloned();
                                 self.game.doc.set_props(
                                     &format!("Set VFX {}", field.name),
                                     vec![(reference, ustr(field.name), current.as_ref()
@@ -311,7 +311,7 @@ impl Editor {
     fn vfx_particle_ranges(&mut self, ui: &mut egui::Ui, reference: Ref) {
         for property in ["Lifetime", "Speed", "Rotation", "RotSpeed"] {
             let range = self.game.doc.dom.get_by_ref(reference)
-                .and_then(|i| i.properties.get(property))
+                .and_then(|i| i.properties.get(&ustr(property)))
                 .and_then(|v| if let Variant::NumberRange(r) = v { Some((r.min as f64, r.max as f64)) } else { None })
                 .or_else(|| match property {
                     "Lifetime" => Some((5.0, 10.0)),
@@ -326,7 +326,7 @@ impl Editor {
                     let b = ui.add(egui::DragValue::new(&mut max).speed(0.05).max_decimals(2)).changed();
                     if a || b {
                         let lo = min.min(max).max(0.0) as f32;
-                        let hi = min.max(max).max(lo) as f32;
+                        let hi = min.max(max).max(lo as f64) as f32;
                         self.game.doc.set_props(
                             &format!("Set VFX {property}"),
                             vec![(reference, ustr(property), Variant::NumberRange(rbx_dom_weak::types::NumberRange::new(lo, hi)))],
@@ -337,7 +337,7 @@ impl Editor {
             }
         }
         let spread = self.game.doc.dom.get_by_ref(reference)
-            .and_then(|i| i.properties.get("SpreadAngle"))
+            .and_then(|i| i.properties.get(&ustr("SpreadAngle")))
             .and_then(|v| if let Variant::Vector2(v) = v { Some((v.x as f64, v.y as f64)) } else { None })
             .or(Some((0.0, 0.0)));
         if let Some((mut x, mut y)) = spread {
@@ -359,7 +359,7 @@ impl Editor {
     fn vfx_particle_toggles(&mut self, ui: &mut egui::Ui, reference: Ref) {
         for property in ["Enabled", "LockedToPart"] {
             let mut value = self.game.doc.dom.get_by_ref(reference)
-                .and_then(|i| i.properties.get(property))
+                .and_then(|i| i.properties.get(&ustr(property)))
                 .and_then(|v| if let Variant::Bool(v) = v { Some(*v) } else { None })
                 .unwrap_or(property == "Enabled");
             if ui.checkbox(&mut value, property).changed() {
@@ -383,7 +383,7 @@ impl Editor {
         }
         for property in ["Attachment0", "Attachment1"] {
             let current = self.game.doc.dom.get_by_ref(reference)
-                .and_then(|i| i.properties.get(property))
+                .and_then(|i| i.properties.get(&ustr(property)))
                 .and_then(|v| if let Variant::Ref(r) = v { Some(*r) } else { None });
             let selected_name = current.and_then(|r| attachments.iter().find(|(a, _)| *a == r).map(|(_, n)| n.as_str()))
                 .unwrap_or("Choose attachment");
@@ -407,7 +407,7 @@ impl Editor {
     /// Edit Roblox's ContentId texture property without introducing an IMOS-only asset type.
     fn vfx_texture_field(&mut self, ui: &mut egui::Ui, reference: Ref) {
         let current = self.game.doc.dom.get_by_ref(reference)
-            .and_then(|instance| instance.properties.get("Texture"))
+            .and_then(|instance| instance.properties.get(&ustr("Texture")))
             .and_then(|value| match value {
                 Variant::ContentId(content) => Some(content.as_str().to_string()),
                 Variant::String(value) => Some(value.clone()),
@@ -446,7 +446,7 @@ impl Editor {
 
     fn vfx_enabled_toggle(&mut self, ui: &mut egui::Ui, reference: Ref) {
         let mut value = self.game.doc.dom.get_by_ref(reference)
-            .and_then(|i| i.properties.get("Enabled"))
+            .and_then(|i| i.properties.get(&ustr("Enabled")))
             .and_then(|v| if let Variant::Bool(v) = v { Some(*v) } else { None })
             .unwrap_or(true);
         if ui.checkbox(&mut value, "Enabled").changed() {
