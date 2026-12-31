@@ -626,6 +626,37 @@ mod tests {
     }
 
     #[test]
+    fn collinear_t_junction_polygon_uses_minimum_triangle_count() {
+        // A convex rectangle with two split points along its lower edge.
+        let poly = Poly::new(
+            vec![
+                DVec3::new(0.0, 0.0, 0.0),
+                DVec3::new(1.0, 0.0, 0.0),
+                DVec3::new(2.0, 0.0, 0.0),
+                DVec3::new(3.0, 0.0, 0.0),
+                DVec3::new(3.0, 2.0, 0.0),
+                DVec3::new(0.0, 2.0, 0.0),
+            ],
+            [0.2, 0.3, 0.4],
+        ).unwrap();
+        let tris = triangles(&[poly]);
+        assert_eq!(tris.len(), 4, "an n-vertex convex polygon needs n-2 triangles");
+        let area: f64 = tris.iter().map(|(t, _)| {
+            (t[1] - t[0]).cross(t[2] - t[0]).length() * 0.5
+        }).sum();
+        assert!((area - 6.0).abs() < 1e-9, "area {area}");
+        // Every original boundary segment, including both split segments,
+        // must still occur in the triangle soup.
+        for edge in [
+            (DVec3::new(0.0, 0.0, 0.0), DVec3::new(1.0, 0.0, 0.0)),
+            (DVec3::new(1.0, 0.0, 0.0), DVec3::new(2.0, 0.0, 0.0)),
+            (DVec3::new(2.0, 0.0, 0.0), DVec3::new(3.0, 0.0, 0.0)),
+        ] {
+            assert!(tris.iter().any(|(t, _)| (0..3).any(|i| t[i] == edge.0 && t[(i + 1) % 3] == edge.1)), "missing boundary edge {edge:?}");
+        }
+    }
+
+    #[test]
     fn csgmdl_round_trip() {
         let a = cube(Vec3::ZERO, 4.0);
         let tris: Vec<([Vec3; 3], [f32; 3])> = triangles(&a)
