@@ -22,6 +22,7 @@ const PARTICLE_FIELDS: &[NumericField] = &[
     NumericField { name: "Rate", min: 0.0, max: 1000.0, step: 1.0 },
     NumericField { name: "LightEmission", min: 0.0, max: 1.0, step: 0.01 },
     NumericField { name: "LightInfluence", min: 0.0, max: 1.0, step: 0.01 },
+    NumericField { name: "VelocityInheritance", min: 0.0, max: 1.0, step: 0.01 },
     NumericField { name: "Drag", min: 0.0, max: 100.0, step: 0.1 },
     NumericField { name: "ZOffset", min: -10.0, max: 10.0, step: 0.1 },
 ];
@@ -68,6 +69,7 @@ fn numeric_value(instance: &rbx_dom_weak::Instance, field: &str) -> Option<f64> 
         "Rate" => Some(20.0),
         "LightEmission" => Some(0.0),
         "LightInfluence" => Some(1.0),
+        "VelocityInheritance" => Some(0.0),
         "Drag" | "ZOffset" | "TextureSpeed" => Some(0.0),
         "Width0" | "Width1" | "TextureLength" => Some(1.0),
         "MinLength" => Some(0.0),
@@ -336,7 +338,7 @@ impl Editor {
     }
 
     fn vfx_particle_toggles(&mut self, ui: &mut egui::Ui, reference: Ref) {
-        for property in ["Enabled", "LockedToPart", "VelocityInheritance"] {
+        for property in ["Enabled", "LockedToPart"] {
             let mut value = self.game.doc.dom.get_by_ref(reference)
                 .and_then(|i| i.properties.get(property))
                 .and_then(|v| if let Variant::Bool(v) = v { Some(*v) } else { None })
