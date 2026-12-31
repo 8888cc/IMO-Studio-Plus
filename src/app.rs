@@ -529,6 +529,8 @@ pub enum PendingAction {
 }
 
 pub struct RustudioApp {
+    /// Show the IMOS+ attribution dialog once each time the application process starts.
+    credits_popup_open: bool,
     watchdog: crate::frame_watchdog::Watchdog,
     updater: crate::update::Updater,
     pub(crate) last_ui_frame: Option<Instant>,
@@ -1183,6 +1185,7 @@ impl RustudioApp {
         }
         // `--play` starts once the 3D view has its size (Camera.ViewportSize).
         RustudioApp {
+            credits_popup_open: true,
             watchdog: crate::frame_watchdog::Watchdog::new(egui_ctx.clone()),
             updater: crate::update::Updater::start(),
             last_ui_frame: None,
@@ -6283,6 +6286,29 @@ impl IosTrimGate {
 }
 
 impl RustudioApp {
+    fn credits_popup(&mut self, ctx: &egui::Context) {
+        if !self.credits_popup_open {
+            return;
+        }
+        let modal = egui::Modal::new(egui::Id::new("imos_plus_credits")).show(ctx, |ui| {
+            ui.set_min_width(260.0);
+            ui.set_max_width(360.0);
+            ui.heading("Welcome to IMOS+");
+            ui.add_space(8.0);
+            ui.label("Credits");
+            ui.add_space(4.0);
+            ui.label("Built on Rustudio");
+            ui.label("IMO Studio / imnotnathan99");
+            ui.add_space(12.0);
+            if ui.button("Continue").clicked() {
+                self.credits_popup_open = false;
+            }
+        });
+        if modal.should_close() {
+            self.credits_popup_open = false;
+        }
+    }
+
     /// Resets frame timing and pacing state when the OS brings the app back
     /// to the foreground (e.g. after switching apps on iOS) to avoid a
     /// post-resume delta/FPS spike.
@@ -6483,6 +6509,7 @@ impl RustudioApp {
             }
         }
         let ctx = ui.ctx().clone();
+        self.credits_popup(&ctx);
         let cur_theme_rev = theme::rev();
         if cur_theme_rev != self.applied_theme_rev {
             theme::apply(&ctx);
