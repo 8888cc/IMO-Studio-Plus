@@ -261,6 +261,20 @@ impl Editor {
                         self.vfx_particle_ranges(ui, reference);
                         self.vfx_particle_toggles(ui, reference);
                         ui.separator();
+                        ui.label(RichText::new("Live preview").strong());
+                        ui.horizontal_wrapped(|ui| {
+                            if ui.button("Emit 1").clicked() {
+                                rustudio_render::effects::emit(self.game.doc.id, reference, 1);
+                            }
+                            if ui.button("Emit 20").clicked() {
+                                rustudio_render::effects::emit(self.game.doc.id, reference, 20);
+                            }
+                            if ui.button("Clear particles").clicked() {
+                                rustudio_render::effects::clear(self.game.doc.id, reference);
+                            }
+                        });
+                        ui.weak("Preview runs in the 3D viewport using the same Roblox effect simulation.");
+                        ui.separator();
                         ui.label(RichText::new("Quick presets").strong());
                         ui.horizontal_wrapped(|ui| {
                             if ui.button("Spark Burst").clicked() { self.vfx_apply_particle_preset(reference, "Spark Burst"); }
