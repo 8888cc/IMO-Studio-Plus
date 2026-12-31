@@ -449,26 +449,21 @@ pub fn triangles(polys: &[Poly]) -> Vec<([DVec3; 3], [f32; 3])> {
     let mut out = Vec::new();
     for p in &polys {
         let n = p.v.len();
-        // Collinear corners (T-junction vertices): a fan from the centroid
-        // keeps every edge in a real triangle; else a plain fan.
-        let collinear = (0..n).any(|i| {
-            let (a, b, c) = (p.v[(i + n - 1) % n], p.v[i], p.v[(i + 1) % n]);
-            (b - a).cross(c - b).length() <= 1e-9 * (b - a).length().max(1.0) * (c - b).length().max(1.0)
-        });
-        if collinear {
-            let c = p.v.iter().copied().sum::<DVec3>() / n as f64;
-            for i in 0..n {
-                let t = [c, p.v[i], p.v[(i + 1) % n]];
-                if (t[1] - t[0]).cross(t[2] - t[0]).length() > 1e-12 {
-                    out.push((t, p.color));
-                }
-            }
-        } else {
-            for i in 1..n - 1 {
-                let t = [p.v[0], p.v[i], p.v[i + 1]];
-                if (t[1] - t[0]).cross(t[2] - t[0]).length() > 1e-9 {
-                    out.push((t, p.color));
-                }
+        // BSP output polygons are convex. Start the fan at a strict corner,
+        // not at a collinear T-junction vertex: this keeps every split boundary
+        // edge represented while producing the minimum n-2 triangles.
+        let anchor = (0..n).find(|&i| {
+            let a = p.v[(i + n - 1) % n];
+            let b = p.v[i];
+            let c = p.v[(i + 1) % n];
+            (b - a).cross(c - b).length() > 1e-9
+        }).unwrap_or(0);
+        for offset in 1..n - 1 {
+            let a = p.v[anchor];
+            let b = p.v[(anchor + offset) % n];
+            let c = p.v[(anchor + offset + 1) % n];
+            if (b - a).cross(c - a).length() > 1e-9 {
+                out.push(([a, b, c], p.color));
             }
         }
     }
@@ -628,6 +623,37 @@ mod tests {
         }
         let open = edges.iter().filter(|((a, b), n)| edges.get(&(*b, *a)).copied().unwrap_or(0) != **n).count();
         assert_eq!(open, 0, "open edges");
+    }
+
+    #[test]
+    fn collinear_t_junction_polygon_uses_minimum_triangle_count() {
+        // A convex rectangle with two split points along its lower edge.
+        let poly = Poly::new(
+            vec![
+                DVec3::new(0.0, 0.0, 0.0),
+                DVec3::new(1.0, 0.0, 0.0),
+                DVec3::new(2.0, 0.0, 0.0),
+                DVec3::new(3.0, 0.0, 0.0),
+                DVec3::new(3.0, 2.0, 0.0),
+                DVec3::new(0.0, 2.0, 0.0),
+            ],
+            [0.2, 0.3, 0.4],
+        ).unwrap();
+        let tris = triangles(&[poly]);
+        assert_eq!(tris.len(), 4, "an n-vertex convex polygon needs n-2 triangles");
+        let area: f64 = tris.iter().map(|(t, _)| {
+            (t[1] - t[0]).cross(t[2] - t[0]).length() * 0.5
+        }).sum();
+        assert!((area - 6.0).abs() < 1e-9, "area {area}");
+        // Every original boundary segment, including both split segments,
+        // must still occur in the triangle soup.
+        for edge in [
+            (DVec3::new(0.0, 0.0, 0.0), DVec3::new(1.0, 0.0, 0.0)),
+            (DVec3::new(1.0, 0.0, 0.0), DVec3::new(2.0, 0.0, 0.0)),
+            (DVec3::new(2.0, 0.0, 0.0), DVec3::new(3.0, 0.0, 0.0)),
+        ] {
+            assert!(tris.iter().any(|(t, _)| (0..3).any(|i| t[i] == edge.0 && t[(i + 1) % 3] == edge.1)), "missing boundary edge {edge:?}");
+        }
     }
 
     #[test]

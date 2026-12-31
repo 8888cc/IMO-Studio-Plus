@@ -7197,12 +7197,12 @@ fn set_parent_opts(
         } else {
             Vec::new()
         };
-        let gripped = if flags.has_tool && w.mode != RunMode::Edit {
+        let gripped = if flags.has_tool {
             crate::tool_grip::gripped_tools(w.d(), r, enters_ws, old)
         } else {
             Vec::new()
         };
-        let mut ungripped = if flags.is_tool_root && w.mode != RunMode::Edit {
+        let mut ungripped = if flags.is_tool_root {
             crate::tool_grip::ungripped_welds(w.d(), r, old)
         } else {
             Vec::new()
@@ -8298,6 +8298,63 @@ fn decal_views(lua: &Lua, r: Ref, key: rbx_dom_weak::Ustr, v: &Variant) -> mlua:
     ]))
 }
 
+fn update_r15_scale_from_value(w: &mut World, value_ref: Ref) {
+    let Some((humanoid, model)) = (|| {
+        let d = w.d();
+        let value_inst = d.dom.get_by_ref(value_ref)?;
+        if value_inst.class != "NumberValue" && value_inst.class != "IntValue" { return None; }
+        if !matches!(value_inst.name.as_str(), "BodyHeightScale" | "BodyWidthScale" | "BodyDepthScale" | "HeadScale" | "BodyTypeScale" | "BodyProportionScale") { return None; }
+        let humanoid = value_inst.parent();
+        if d.dom.get_by_ref(humanoid)?.class != "Humanoid" { return None; }
+        let model = d.dom.get_by_ref(humanoid)?.parent();
+        let m = d.dom.get_by_ref(model)?;
+        let has_r15 = ["UpperTorso", "LowerTorso", "RightHand", "LeftHand"].iter().all(|name| m.children().iter().any(|child| d.dom.get_by_ref(*child).is_some_and(|i| i.name.as_str() == *name)));
+        has_r15.then_some((humanoid, model))
+    })() else { return };
+    let mut scales = crate::rig::Scales::default();
+    let d = w.d();
+    let Some(h) = d.dom.get_by_ref(humanoid) else { return };
+    for &child in h.children() {
+        let Some(i) = d.dom.get_by_ref(child) else { continue };
+        let v = match i.properties.get(&ustr("Value")) {
+            Some(Variant::Float32(v)) => *v, Some(Variant::Float64(v)) => *v as f32,
+            Some(Variant::Int32(v)) => *v as f32, Some(Variant::Int64(v)) => *v as f32, _ => continue,
+        };
+        match i.name.as_str() {
+            "BodyHeightScale" => scales.height = v, "BodyWidthScale" => scales.width = v,
+            "BodyDepthScale" => scales.depth = v, "HeadScale" => scales.head = v,
+            "BodyTypeScale" => scales.body_type = v, "BodyProportionScale" => scales.proportion = v, _ => {}
+        }
+    }
+    crate::rig::apply_r15_scales(&mut w.dm().dom, model, &scales);
+    // The scale helper writes directly to the DOM; mark its derived geometry
+    // and joint properties so render/physics consumers observe the update.
+    let d = w.d();
+    let mut parts = d.dom.get_by_ref(model).map(|m| m.children().to_vec()).unwrap_or_default();
+    let mut attachments = Vec::new();
+    let mut joints = Vec::new();
+    for &part in &parts {
+        if let Some(i) = d.dom.get_by_ref(part) {
+            if i.class == "Motor6D" { joints.push(part); }
+            for &child in i.children() {
+                if let Some(ci) = d.dom.get_by_ref(child) {
+                    if ci.class == "Attachment" { attachments.push(child); }
+                    if ci.class == "Motor6D" { joints.push(child); }
+                }
+            }
+        }
+    }
+    parts.retain(|part| d.dom.get_by_ref(*part).is_some_and(|i| doc::is_a(&i.class, "BasePart")));
+    drop(d);
+    let d = w.dm();
+    for part in parts { d.mark_prop(part, ustr("Size")); }
+    for attachment in attachments { d.mark_prop(attachment, ustr("CFrame")); }
+    for joint in joints {
+        d.mark_prop(joint, ustr("C0"));
+        d.mark_prop(joint, ustr("C1"));
+    }
+    d.mark_prop(humanoid, ustr("HipHeight"));
+}
 fn store_prop_in_world(
     lua: &Lua,
     mut w: mlua::AppDataRefMut<'_, World>,
@@ -8445,6 +8502,7 @@ fn store_prop_in_world(
         note_prop_changes(&mut w, r, &before);
     }
     if changed {
+        if name == "Value" { update_r15_scale_from_value(&mut w, r); }
         w.dm().mark_prop(r, key);
         mirror_vf_camera(&mut w, r, name);
         // (The record only when a peer takes it: no name copied per write

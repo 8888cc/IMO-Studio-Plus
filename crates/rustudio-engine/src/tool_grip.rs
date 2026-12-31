@@ -337,6 +337,32 @@ print("R6", h6.CanCollide)
     }
 
     #[test]
+    fn r15_scale_value_changes_resize_the_body_live() {
+        let out = run(
+            r#"
+local model = Instance.new("Model")
+local humanoid = Instance.new("Humanoid"); humanoid.Parent = model
+for _, name in ipairs({"UpperTorso", "LowerTorso", "RightHand", "LeftHand"}) do
+  local part = Instance.new("Part"); part.Name = name
+  part.Size = Vector3.new(2, 2, 1); part.Parent = model
+end
+local height = Instance.new("NumberValue"); height.Name = "BodyHeightScale"
+height.Value = 1; height.Parent = humanoid
+model.Parent = workspace
+local before = model.UpperTorso.Size.Y
+height.Value = 0.5
+local after = model.UpperTorso.Size.Y
+print("live R15 height", before, after)
+"#,
+            RunMode::Edit,
+        );
+        let o = out.join("\n");
+        assert!(o.contains("live R15 height"), "{o}");
+        let line = o.lines().find(|line| line.contains("live R15 height")).unwrap_or("");
+        assert!(line.split_whitespace().last().and_then(|v| v.parse::<f32>().ok()).is_some_and(|v| v < 2.0), "{o}");
+    }
+
+    #[test]
     fn saved_npc_tools_are_gripped_at_load() {
         let mut d = Document::new_place();
         let ws = d.workspace().unwrap();
@@ -451,6 +477,31 @@ print("LIVE_GRIP_OK")
         );
         let o = out.join("\n");
         assert!(o.contains("LIVE_GRIP_OK"), "{o}");
+    }
+
+
+    #[test]
+    fn edit_mode_parenting_creates_and_removes_right_grip() {
+        let out = run(
+            &format!(
+                "{RIG}{}",
+                r#"
+local m = rig(true, workspace)
+local t, h = sword()
+t.Parent = game.ServerStorage
+t.Parent = m
+local rg = m.RightHand:FindFirstChild("RightGrip")
+assert(rg and rg:IsA("Weld"), "Edit mode did not create RightGrip")
+assert(rg.Part0 == m.RightHand and rg.Part1 == h, "Edit mode RightGrip parts are wrong")
+t.Parent = game.ServerStorage
+assert(m.RightHand:FindFirstChild("RightGrip") == nil, "Edit mode did not remove RightGrip")
+print("EDIT_GRIP_OK")
+"#
+            ),
+            RunMode::Edit,
+        );
+        let o = out.join("\\n");
+        assert!(o.contains("EDIT_GRIP_OK"), "{o}");
     }
 
     #[test]
